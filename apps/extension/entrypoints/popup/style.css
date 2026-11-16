@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@import "@fontsource/atkinson-hyperlegible/400.css";
+@import "@fontsource/atkinson-hyperlegible/700.css";
+@import "@fontsource/jetbrains-mono/400.css";
+
+body {
+  margin: 0;
+  width: 280px;
+  background: #242220;
+  color: #f3f0ea;
+  font-family: "Atkinson Hyperlegible", "Segoe UI", sans-serif;
+}
+
+main {
+  padding: 16px;
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 18px;
+}
+
+p {
+  margin: 0 0 10px;
+}
+
+.readout {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+}
+
+button.frame {
+  display: flex;
+  width: 100%;
+  margin: 0 0 10px;
+  justify-content: center;
+}
+
+button,
+a.button {
+  display: inline-flex;
+  margin-right: 8px;
+  border: 0;
+  border-radius: 2px;
+  background: #e8a04a;
+  color: #141311;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+.error {
+  color: #d4533a;
+}
+
+:focus-visible {
+  outline: 2px solid #e8a04a;
+  outline-offset: 2px;
+}

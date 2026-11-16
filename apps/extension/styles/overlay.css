@@ -1,0 +1,219 @@
+:host {
+  all: initial;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  color: #f3f0ea;
+  font-family: "Atkinson Hyperlegible", "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.shade {
+  position: absolute;
+  background: rgba(20, 19, 17, 0.55);
+  pointer-events: none;
+}
+
+.shade.full {
+  inset: 0;
+}
+
+.hole {
+  position: absolute;
+  pointer-events: none;
+}
+
+.corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border: 2px solid #e8a04a;
+  animation: bracket-in 180ms ease-out;
+}
+
+.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; }
+.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; }
+.br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+
+.hint {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 12px;
+  background: #242220;
+  pointer-events: none;
+}
+
+.toolbar.docked {
+  transform: none;
+  bottom: auto;
+}
+
+.toolbar,
+.panel {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(640px, calc(100vw - 32px));
+  padding: 12px;
+  background: #242220;
+  border-radius: 2px;
+}
+
+.panel {
+  top: 32px;
+  bottom: 32px;
+  display: flex;
+  flex-direction: column;
+  width: min(880px, calc(100vw - 32px));
+  overflow: auto;
+  transform: translateX(-50%);
+}
+
+.canvas-slot {
+  position: relative;
+  flex: 0 0 auto;
+  background: #141311;
+}
+
+.row.history {
+  align-items: center;
+}
+
+.row.history p {
+  margin: 0;
+}
+
+.rubber {
+  position: absolute;
+  border: 2px solid #e8a04a;
+  pointer-events: none;
+}
+
+.rubber.redact {
+  background: rgba(212, 83, 58, 0.45);
+  border-color: #d4533a;
+}
+
+.crop-layer {
+  position: absolute;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.crop-shade {
+  position: absolute;
+  background: rgba(20, 19, 17, 0.55);
+  pointer-events: none;
+}
+
+.crop-frame {
+  position: absolute;
+  border: 2px solid #e8a04a;
+  pointer-events: none;
+}
+
+button.crop-handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  background: #e8a04a;
+  border-radius: 1px;
+  pointer-events: auto;
+}
+
+button.crop-handle.n,
+button.crop-handle.s { cursor: ns-resize; }
+button.crop-handle.e,
+button.crop-handle.w { cursor: ew-resize; }
+button.crop-handle.nw,
+button.crop-handle.se { cursor: nwse-resize; }
+button.crop-handle.ne,
+button.crop-handle.sw { cursor: nesw-resize; }
+
+button.crop-handle.nw { top: -7px; left: -7px; }
+button.crop-handle.n { top: -7px; left: calc(50% - 7px); }
+button.crop-handle.ne { top: -7px; right: -7px; }
+button.crop-handle.e { top: calc(50% - 7px); right: -7px; }
+button.crop-handle.se { bottom: -7px; right: -7px; }
+button.crop-handle.s { bottom: -7px; left: calc(50% - 7px); }
+button.crop-handle.sw { bottom: -7px; left: -7px; }
+button.crop-handle.w { top: calc(50% - 7px); left: -7px; }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+button {
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #f3f0ea;
+  font: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+
+button.primary {
+  background: #e8a04a;
+  color: #141311;
+  font-weight: 700;
+}
+
+button[aria-pressed="true"] {
+  outline: 2px solid #e8a04a;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button:focus-visible {
+  outline: 2px solid #e8a04a;
+  outline-offset: 2px;
+}
+
+.readout,
+.handoff pre {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.handoff pre {
+  white-space: pre-wrap;
+  max-height: 160px;
+  overflow: auto;
+  margin: 8px 0;
+}
+
+.note { margin: 8px 0 0; }
+.error { margin: 8px 0 0; color: #d4533a; }
+
+@keyframes bracket-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .corner { animation: none; }
+}

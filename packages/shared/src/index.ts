@@ -1,0 +1,167 @@
+export const SLICE_MAX_EDGE = 1600;
+export const FREE_SCROLL_FRAMES = 3;
+export const PRO_SCROLL_FRAMES = 15;
+
+export const COPY = {
+  magicLinkPro: "Magic links are a Pro feature. Upgrade to host this capture.",
+  signInToHost: "Sign in to host a capture.",
+  emptyLibrary: "No captures yet. Press Ctrl+Shift+X on any page.",
+  cloudHistoryPro: "Cloud history is part of Pro. Upgrade to keep captures here.",
+  shortcutHint: "On any page, press Ctrl+Shift+X.",
+  headline: "Frame the part Claude should see.",
+} as const;
+
+export type Plan = "free" | "pro";
+
+export type MeResponse = {
+  id: string;
+  email: string | null;
+  plan: Plan;
+};
+
+export type SliceMeta = {
+  width: number;
+  height: number;
+};
+
+export type CreateCaptureRequest = {
+  sourceUrl: string;
+  domMarkdown: string;
+  slices: SliceMeta[];
+};
+
+export type CreateCaptureResponse = {
+  id: string;
+  uploads: { index: number; url: string; key: string }[];
+};
+
+export function scrollFrameLimit(plan: Plan): number {
+  return plan === "pro" ? PRO_SCROLL_FRAMES : FREE_SCROLL_FRAMES;
+}
+
+export function shouldWatermark(plan: Plan, kind: "region" | "scroll"): boolean {
+  return plan !== "pro" && kind === "scroll";
+}
+
+export function planFromSubscriptionStatus(status: string): Plan {
+  return status === "active" || status === "trialing" ? "pro" : "free";
+}
+
+export function fittedWidth(
+  width: number,
+  height: number,
+  maxWidth = SLICE_MAX_EDGE,
+): { width: number; height: number } {
+  if (width <= maxWidth || width <= 0 || height <= 0) {
+    return { width: Math.max(0, Math.round(width)), height: Math.max(0, Math.round(height)) };
+  }
+  const scale = maxWidth / width;
+  return {
+    width: maxWidth,
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+export function sliceOffsets(
+  height: number,
+  maxHeight = SLICE_MAX_EDGE,
+): { y: number; height: number }[] {
+  if (height <= 0 || maxHeight <= 0) return [];
+  const slices: { y: number; height: number }[] = [];
+  for (let y = 0; y < height; y += maxHeight) {
+    slices.push({ y, height: Math.min(maxHeight, height - y) });
+  }
+  return slices;
+}
+
+export function wantsMarkdown(accept: string | null, format: string | null): boolean {
+  if (format === "md") return true;
+  if (!accept) return false;
+  const types = accept.split(",").map((part) => part.split(";")[0]?.trim().toLowerCase() ?? "");
+  if (types.includes("text/markdown") || types.includes("text/x-markdown")) return true;
+  return types.includes("text/plain") && !types.includes("text/html");
+}
+
+export function safeSourceUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    if (url.protocol === "http:" || url.protocol === "https:") return url.toString();
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+export function createCaptureId(now = Date.now()): string {
+  const time = now.toString(36);
+  const bytes = new Uint8Array(9);
+  crypto.getRandomValues(bytes);
+  let rand = "";
+  for (const byte of bytes) rand += byte.toString(36).padStart(2, "0");
+  return `${time}${rand}`;
+}
+
+export function captureDocument(input: {
+  sourceUrl?: string | null;
+  domMarkdown?: string | null;
+  ocrMarkdown?: string | null;
+  imageUrls: string[];
+}): string {
+  const source = input.sourceUrl ? `Source: ${input.sourceUrl}` : "";
+  const body = (input.ocrMarkdown?.trim() || input.domMarkdown?.trim() || "").trim();
+  const images = input.imageUrls.map((url, index) => `![Slice ${index + 1}](${url})`).join("\n\n");
+  return [source, body, images].filter((part) => part.length > 0).join("\n\n");
+}
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    if (character === "&") return "&amp;";
+    if (character === "<") return "&lt;";
+    if (character === ">") return "&gt;";
+    if (character === '"') return "&quot;";
+    return "&#39;";
+  });
+}
+
+export function renderCaptureHtml(input: {
+  id: string;
+  markdown: string;
+  images: { url: string; width: number; height: number }[];
+}): string {
+  const images = input.images
+    .filter((image) => image.url.startsWith("https://") || image.url.startsWith("http://"))
+    .map(
+      (image) =>
+        `<img src="${escapeHtml(image.url)}" width="${image.width}" height="${image.height}" alt="Slice">`,
+    )
+    .join("");
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emendor capture</title>
+  <link rel="alternate" type="text/markdown" href="?format=md">
+  <style>
+    :root { color-scheme: light; }
+    body { margin: 0; background: #e6e8e1; color: #141311; font: 16px/1.5 "Atkinson Hyperlegible", "Segoe UI", sans-serif; }
+    header { display: flex; justify-content: space-between; gap: 16px; padding: 14px 22px; background: #242220; color: #f3f0ea; }
+    .word { font-weight: 700; }
+    .readout { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: 0.02em; }
+    main { max-width: 880px; margin: 0 auto; padding: 28px 20px 64px; }
+    img { display: block; max-width: 100%; height: auto; margin: 0 0 18px; }
+    pre { white-space: pre-wrap; font: 14px/1.55 "JetBrains Mono", ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="word">Emendor</div>
+    <div class="readout">${escapeHtml(input.id)}</div>
+  </header>
+  <main>
+    ${images}
+    <pre>${escapeHtml(input.markdown)}</pre>
+  </main>
+</body>
+</html>`;
+}

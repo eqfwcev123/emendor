@@ -1,0 +1,16 @@
+{
+  "name": "emendor",
+  "private": true,
+  "packageManager": "pnpm@10.12.4",
+  "scripts": {
+    "dev:web": "pnpm --filter web dev",
+    "dev:extension": "pnpm --filter extension dev",
+    "test": "pnpm --filter @emendor/shared test",
+    "build:web": "pnpm --filter web build",
+    "build:extension": "pnpm --filter extension build"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.119.0"
+  }
+}

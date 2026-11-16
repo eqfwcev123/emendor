@@ -1,0 +1,37 @@
+import tailwindcss from "@tailwindcss/vite";
+import { defineConfig } from "wxt";
+
+const extensionKey =
+  "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6qiMu1T9cqZyq8KgjsiDCgAxr59TjIc7U5g1Pwqm17oHVEGFLOEIZ1g+M5N40Njoz5bvfNLF57Vi0JRpi04Ho/kSJoMW4Z69siLePkf9vcsoz89+b/kIkfG9H+Te+xTWhH80vTYJkYR+76LU61B6NfuMca/11oD/oTkxnkQpX+YgfyesH6xkLbb6BTD0flHLP+t0PT2cJ3K+cB1a1x6MJ3psuS3sQq5EOygMuurKeFn4vu3WVHJptKeH01qnPhxs2TyKEUyk6VvKDa7WwXA95FKuU4OSfb+1yrn4xePzcDpKEPaf+B6AS7G3XvrHlIiSxaFK5JwtUdjIQmFq//UDywIDAQAB";
+
+export default defineConfig({
+  modules: ["@wxt-dev/module-react"],
+  webExt: {
+    startUrls: ["http://localhost:3001"],
+  },
+  vite: () => ({
+    plugins: [tailwindcss()],
+  }),
+  manifest: {
+    name: "Emendor",
+    description: "Frame the part an LLM should see.",
+    key: extensionKey,
+    permissions: ["activeTab", "scripting", "storage", "identity", "tabs"],
+    host_permissions: ["<all_urls>"],
+    commands: {
+      "toggle-overlay": {
+        suggested_key: {
+          default: "Ctrl+Shift+X",
+          mac: "Command+Shift+X",
+        },
+        description: "Frame a region",
+      },
+    },
+    icons: {
+      16: "/icon/16.png",
+      32: "/icon/32.png",
+      48: "/icon/48.png",
+      128: "/icon/128.png",
+    },
+  },
+});
