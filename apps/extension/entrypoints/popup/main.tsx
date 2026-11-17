@@ -13,19 +13,36 @@ function Popup() {
   const [shortcut, setShortcut] = useState<string | null>(null);
 
   async function refresh() {
-    const response = await browser.runtime.sendMessage({ type: "session-state" });
-    setSignedIn(Boolean(response?.signedIn));
-    setPlan(response?.plan === "pro" ? "pro" : "free");
-    setEmail(response?.email ?? null);
-    setError(response?.ok === false ? response.error || "" : "");
+    try {
+      const response = await browser.runtime.sendMessage({ type: "session-state" });
+      setSignedIn(Boolean(response?.signedIn));
+      setPlan(response?.plan === "pro" ? "pro" : "free");
+      setEmail(response?.email ?? null);
+      setError(response?.ok === false ? response.error || "" : "");
+    } catch (cause) {
+      // The background worker can be asleep or reloading. Say so instead of
+      // leaving the popup looking empty.
+      setError(cause instanceof Error ? cause.message : "Could not reach the extension background.");
+    }
   }
 
   useEffect(() => {
     void refresh();
-    void browser.commands.getAll().then((commands) => {
-      const command = commands.find((item) => item.name === "toggle-overlay");
-      setShortcut(command?.shortcut ?? "");
-    });
+    // The shortcut line is a nicety. A missing or failing commands API must not
+    // throw out of the effect, because that unmounts the popup and renders blank.
+    void (async () => {
+      try {
+        const commands = await browser.commands?.getAll?.();
+        if (!commands) {
+          setShortcut(null);
+          return;
+        }
+        const command = commands.find((item) => item.name === "toggle-overlay");
+        setShortcut(command?.shortcut ?? "");
+      } catch {
+        setShortcut(null);
+      }
+    })();
   }, []);
 
   async function framePage() {

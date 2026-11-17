@@ -219,5 +219,36 @@ function Harness() {
   );
 }
 
-const host = document.getElementById("page");
-if (host) createRoot(host).render(<Harness />);
+/**
+ * `?shadow=1` mounts the overlay inside a shadow root with the stylesheet
+ * adopted into it, the way createShadowRootUi does in the content script.
+ * Without it the harness renders in the light DOM, which hides any bug that
+ * only appears behind a shadow boundary.
+ */
+function mountPoint() {
+  const page = document.getElementById("page");
+  if (!page) return null;
+  if (new URLSearchParams(location.search).get("shadow") !== "1") return page;
+
+  const host = document.createElement("div");
+  host.id = "shadow-host";
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: "open" });
+
+  for (const sheet of document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')) {
+    const copy = document.createElement("link");
+    copy.rel = "stylesheet";
+    copy.href = sheet.href;
+    shadow.append(copy);
+  }
+  for (const style of document.querySelectorAll("style")) {
+    shadow.append(style.cloneNode(true));
+  }
+
+  const inner = document.createElement("div");
+  shadow.append(inner);
+  return inner;
+}
+
+const target = mountPoint();
+if (target) createRoot(target).render(<Harness />);
