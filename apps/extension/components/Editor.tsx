@@ -1,15 +1,81 @@
-import { sliceOffsets, type Plan } from "@emendor/shared";
+import { FREE_SCROLL_FRAMES, PRO_SCROLL_FRAMES, sliceOffsets, type Plan } from "@emendor/shared";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
-import { copyPayload, payloadMarkdown } from "../lib/clipboard";
+import { copyImage, copyPayload, payloadMarkdown } from "../lib/clipboard";
 import { cropCanvas, sliceCanvas } from "../lib/capture";
-import { Handoff } from "./Handoff";
 
 type Tool = "crop" | "redact" | null;
 type ImageBox = { x: number; y: number; width: number; height: number };
 type Edge = "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
 
 const EDGES: Edge[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+
+const IS_MAC =
+  typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+const COPY_KEY = IS_MAC ? "⌘C" : "Ctrl+C";
+const UNDO_HINT = IS_MAC ? "Undo (⌘Z)" : "Undo (Ctrl+Z)";
+const REDO_HINT = IS_MAC ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Shift+Z)";
+
+function CloseIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
+      <path d="M2 2 L13 13 M13 2 L2 13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CropIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+      <path
+        d="M3.5 0.5 V10.5 H13.5 M0.5 3.5 H10.5 V13.5"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function RedactIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+      <rect x="1" y="4" width="12" height="6" rx="1" fill="currentColor" />
+    </svg>
+  );
+}
+
+function UndoIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M6 3 L2.5 6.5 L6 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M2.5 6.5 H9 a4 4 0 0 1 0 8 H6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function RedoIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M10 3 L13.5 6.5 L10 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M13.5 6.5 H7 a4 4 0 0 0 0 8 H9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+      <path
+        d="M1.5 6.5 L4.5 9.5 L10.5 2.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -78,12 +144,12 @@ function CropFrame({
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(canvas);
-    const panel = canvas.closest(".panel");
-    panel?.addEventListener("scroll", measure);
+    const scroller = canvas.closest(".shell-body");
+    scroller?.addEventListener("scroll", measure);
     window.addEventListener("resize", measure);
     return () => {
       observer.disconnect();
-      panel?.removeEventListener("scroll", measure);
+      scroller?.removeEventListener("scroll", measure);
       window.removeEventListener("resize", measure);
     };
   }, [canvas]);
@@ -188,8 +254,11 @@ export function Editor({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState("");
-  const [handoff, setHandoff] = useState<{ slices: HTMLCanvasElement[]; markdown: string } | null>(null);
-  const slices = sliceOffsets(canvas.height).length;
+  const [slices, setSlices] = useState<HTMLCanvasElement[] | null>(null);
+  const [payload, setPayload] = useState("");
+  const [copiedSlice, setCopiedSlice] = useState(-1);
+  const [showText, setShowText] = useState(false);
+  const sliceCount = sliceOffsets(canvas.height).length;
 
   function present(entry: HTMLCanvasElement, record = true) {
     if (record) {
@@ -311,14 +380,31 @@ export function Editor({
 
   async function copy() {
     setError("");
+    setLink("");
     const images = sliceCanvas(canvas);
     const text = payloadMarkdown(markdown, images.length, location.href);
     try {
       const result = await copyPayload(text, images[0] ?? null);
       setStatus(result);
-      setHandoff({ slices: images, markdown: text });
+      setSlices(images);
+      setPayload(text);
+      setCopiedSlice(0);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not copy.");
+    }
+  }
+
+  async function copySlice(index: number) {
+    const slice = slices?.[index];
+    if (!slice) return;
+    setError("");
+    setLink("");
+    try {
+      await copyImage(slice);
+      setCopiedSlice(index);
+      setStatus(`Slice ${index + 1} is on the clipboard.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not copy that slice.");
     }
   }
 
@@ -326,6 +412,7 @@ export function Editor({
     setBusy(true);
     setError("");
     setStatus("");
+    setLink("");
     const images = sliceCanvas(canvas).map((slice) => ({
       dataUrl: slice.toDataURL("image/png"),
       width: slice.width,
@@ -345,21 +432,22 @@ export function Editor({
     setLink(response.url);
     try {
       await navigator.clipboard.writeText(response.url);
-      setStatus("Copied.");
     } catch {
-      setStatus(response.url);
+      // The link stays on the status line, so it can still be read off the screen.
     }
   }
 
   async function signIn() {
     setError("");
+    setStatus("");
     const response = await browser.runtime.sendMessage({ type: "sign-in" });
-    if (!response?.ok) setError(response?.error || "Sign-in failed.");
-    else {
-      const nextPlan: Plan = response.plan === "pro" ? "pro" : "free";
-      onSignedIn(nextPlan);
-      setStatus(nextPlan === "pro" ? "Signed in. Pro." : "Signed in. Free.");
+    if (!response?.ok) {
+      setError(response?.error || "Sign-in failed.");
+      return;
     }
+    const nextPlan: Plan = response.plan === "pro" ? "pro" : "free";
+    onSignedIn(nextPlan);
+    setStatus(nextPlan === "pro" ? "Signed in on Pro. Magic links are open." : "Signed in on Free.");
   }
 
   const historySize = historyRef.current.length;
@@ -378,6 +466,26 @@ export function Editor({
     onCanvasRef.current(historyRef.current[nextIndex]);
   }
 
+  function armCrop() {
+    if (tool === "crop") {
+      setTool(null);
+      setCropBox(null);
+      return;
+    }
+    setTool("crop");
+    setCropBox({ x: 0, y: 0, width: canvas.width, height: canvas.height });
+  }
+
+  function armRedact() {
+    setCropBox(null);
+    setTool(tool === "redact" ? null : "redact");
+  }
+
+  function disarm() {
+    setTool(null);
+    setCropBox(null);
+  }
+
   function applyCrop() {
     if (
       !cropBox ||
@@ -385,91 +493,195 @@ export function Editor({
       cropBox.height < 4 ||
       (cropBox.x <= 1 && cropBox.y <= 1 && cropBox.width >= canvas.width - 2 && cropBox.height >= canvas.height - 2)
     ) {
-      setTool(null);
-      setCropBox(null);
+      disarm();
       return;
     }
     present(cropCanvas(canvas, cropBox));
   }
 
+  // Every shortcut shown on a button is wired here, so no chip is a promise the UI breaks.
+  const keysRef = useRef({ tool, busy, copy, applyCrop, stepHistory, disarm, onClose });
+  keysRef.current = { tool, busy, copy, applyCrop, stepHistory, disarm, onClose };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const keys = keysRef.current;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        if (keys.tool) keys.disarm();
+        else keys.onClose();
+        return;
+      }
+      if (event.key === "Enter" && keys.tool === "crop") {
+        event.preventDefault();
+        event.stopPropagation();
+        keys.applyCrop();
+        return;
+      }
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "c" && !keys.tool && !keys.busy) {
+        event.preventDefault();
+        event.stopPropagation();
+        void keys.copy();
+        return;
+      }
+      if (key === "z") {
+        event.preventDefault();
+        event.stopPropagation();
+        keys.stepHistory(event.shiftKey ? 1 : -1);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  function statusLine(): { tone: string; text: string } {
+    if (error) return { tone: "error", text: error };
+    if (link) return { tone: "ok", text: link };
+    if (status) return { tone: "ok", text: status };
+    if (tool === "crop") {
+      return cropBox
+        ? { tone: "", text: `Keeping ${Math.round(cropBox.width)} × ${Math.round(cropBox.height)} px` }
+        : { tone: "", text: "Drag a handle to trim." };
+    }
+    if (tool === "redact") return { tone: "", text: "Drag over anything that should not leave your screen." };
+    if (kind === "scroll" && plan !== "pro") {
+      return {
+        tone: "",
+        text: `Free stops at ${FREE_SCROLL_FRAMES} screens and adds a watermark · Pro goes to ${PRO_SCROLL_FRAMES}`,
+      };
+    }
+    return { tone: "", text: `Esc closes · ${historyIndex + 1} of ${historySize} in history` };
+  }
+
+  const line = statusLine();
+  const cropping = tool === "crop";
+
   return (
     <div className="overlay editor">
-      <div className="panel">
-        <div className="canvas-slot" ref={slotRef}>
-          {tool === "crop" && cropBox ? <CropFrame canvas={canvas} box={cropBox} onChange={setCropBox} /> : null}
+      <div className="shell">
+        <header className="shell-head">
+          <span className="wordmark">Emendor</span>
+          <span className="meta">
+            {canvas.width} × {canvas.height} · {sliceCount} {sliceCount === 1 ? "slice" : "slices"}
+          </span>
+          <span className="spacer" />
+          {signedIn ? <span className={plan === "pro" ? "chip pro" : "chip"}>{plan === "pro" ? "Pro" : "Free"}</span> : null}
+          <button type="button" className="icon-btn" aria-label="Close the editor" title="Close (Esc)" onClick={onClose}>
+            <CloseIcon />
+          </button>
+        </header>
+
+        <div className="shell-body">
+          <div className="canvas-slot" ref={slotRef}>
+            {cropping && cropBox ? <CropFrame canvas={canvas} box={cropBox} onChange={setCropBox} /> : null}
+          </div>
         </div>
-        <p className="readout">
-          {canvas.width} × {canvas.height} · slice 1 of {slices}
-        </p>
-        {kind === "scroll" && plan !== "pro" ? (
-          <p className="note">Free scroll captures stop at 3 viewports and include a watermark.</p>
-        ) : null}
-        {tool === "crop" ? (
-          <p className="note">Drag an edge to trim the whole capture, or drag inside to keep one area. Apply crop confirms it.</p>
-        ) : null}
-        <div className="row">
-          <button
-            type="button"
-            aria-pressed={tool === "crop"}
-            onClick={() => {
-              if (tool === "crop") {
-                setTool(null);
-                setCropBox(null);
-                return;
-              }
-              setTool("crop");
-              setCropBox({ x: 0, y: 0, width: canvas.width, height: canvas.height });
-            }}
-          >
-            Crop
-          </button>
-          <button
-            type="button"
-            aria-pressed={tool === "redact"}
-            onClick={() => {
-              setCropBox(null);
-              setTool(tool === "redact" ? null : "redact");
-            }}
-          >
-            Redact
-          </button>
-          <button type="button" className="primary" onClick={copy}>
-            Copy
-          </button>
-          <button type="button" disabled={busy} onClick={host}>
-            Magic link
-          </button>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </div>
-        {tool === "crop" ? (
-          <div className="row">
-            <button type="button" className="primary" onClick={applyCrop}>
-              Apply crop
+
+        {showText && payload ? <pre className="payload">{payload}</pre> : null}
+
+        {slices && slices.length > 0 ? (
+          <div className="slice-strip">
+            <span className="meta">Slices</span>
+            {slices.map((_, index) => (
+              <button
+                key={index}
+                type="button"
+                className={copiedSlice === index ? "slice-btn is-copied" : "slice-btn"}
+                aria-label={`Copy slice ${index + 1}`}
+                onClick={() => void copySlice(index)}
+              >
+                {copiedSlice === index ? <CheckIcon /> : null}
+                {index + 1}
+              </button>
+            ))}
+            <span className="spacer" />
+            <button type="button" className="btn ghost" aria-pressed={showText} onClick={() => setShowText(!showText)}>
+              {showText ? "Hide text" : "Show text"}
             </button>
           </div>
         ) : null}
-        <div className="row history">
-          <button type="button" disabled={!canBack} onClick={() => stepHistory(-1)}>
-            Back
-          </button>
-          <p className="readout">
-            {historyIndex + 1} / {historySize}
+
+        <footer className="shell-foot">
+          <div className="bar">
+            <div className={cropping ? "seg locked" : "seg"} role="group" aria-label="Editing tool">
+              <button type="button" aria-pressed={tool === "crop"} disabled={cropping} onClick={armCrop}>
+                <CropIcon />
+                Crop
+              </button>
+              <button type="button" aria-pressed={tool === "redact"} disabled={cropping} onClick={armRedact}>
+                <RedactIcon />
+                Redact
+              </button>
+            </div>
+
+            <span className="divider" />
+
+            {cropping ? (
+              <span className="meta">Drag a handle, or drag inside to keep one area</span>
+            ) : (
+              <div className="group" role="group" aria-label="History">
+                <button
+                  type="button"
+                  className="icon-btn strong"
+                  aria-label="Undo"
+                  title={UNDO_HINT}
+                  disabled={!canBack}
+                  onClick={() => stepHistory(-1)}
+                >
+                  <UndoIcon />
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn strong"
+                  aria-label="Redo"
+                  title={REDO_HINT}
+                  disabled={!canForward}
+                  onClick={() => stepHistory(1)}
+                >
+                  <RedoIcon />
+                </button>
+              </div>
+            )}
+
+            <span className="spacer" />
+
+            {cropping ? (
+              <>
+                <button type="button" className="btn ghost" onClick={disarm}>
+                  Cancel
+                  <span className="kbd">Esc</span>
+                </button>
+                <button type="button" className="btn primary" onClick={applyCrop}>
+                  Apply crop
+                  <span className="kbd">⏎</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  disabled={busy}
+                  onClick={signedIn ? () => void host() : () => void signIn()}
+                >
+                  {signedIn ? "Magic link" : "Sign in to host"}
+                  {signedIn && plan !== "pro" ? <span className="badge">PRO</span> : null}
+                </button>
+                <button type="button" className="btn primary" disabled={busy} onClick={() => void copy()}>
+                  Copy for your LLM
+                  <span className="kbd">{COPY_KEY}</span>
+                </button>
+              </>
+            )}
+          </div>
+
+          <p className={line.tone ? `status ${line.tone}` : "status"} aria-live="polite">
+            {line.text}
           </p>
-          <button type="button" disabled={!canForward} onClick={() => stepHistory(1)}>
-            Forward
-          </button>
-        </div>
-        {!signedIn ? (
-          <button type="button" onClick={signIn}>
-            Sign in
-          </button>
-        ) : null}
-        {link ? <p className="readout">{link}</p> : null}
-        {status ? <p className="note">{status}</p> : null}
-        {error ? <p className="error">{error}</p> : null}
-        {handoff ? <Handoff slices={handoff.slices} markdown={handoff.markdown} /> : null}
+        </footer>
       </div>
     </div>
   );

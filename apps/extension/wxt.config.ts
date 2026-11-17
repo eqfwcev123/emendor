@@ -4,8 +4,14 @@ import { defineConfig } from "wxt";
 const extensionKey =
   "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6qiMu1T9cqZyq8KgjsiDCgAxr59TjIc7U5g1Pwqm17oHVEGFLOEIZ1g+M5N40Njoz5bvfNLF57Vi0JRpi04Ho/kSJoMW4Z69siLePkf9vcsoz89+b/kIkfG9H+Te+xTWhH80vTYJkYR+76LU61B6NfuMca/11oD/oTkxnkQpX+YgfyesH6xkLbb6BTD0flHLP+t0PT2cJ3K+cB1a1x6MJ3psuS3sQq5EOygMuurKeFn4vu3WVHJptKeH01qnPhxs2TyKEUyk6VvKDa7WwXA95FKuU4OSfb+1yrn4xePzcDpKEPaf+B6AS7G3XvrHlIiSxaFK5JwtUdjIQmFq//UDywIDAQAB";
 
+// The overlay harness is a development-only page. It is left out of every build
+// unless asked for, so it can never reach the Web Store listing:
+//   EMENDOR_HARNESS=1 pnpm dev:extension   → chrome-extension://<id>/harness.html
+const SHIPPED = ["background", "content", "popup"];
+
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
+  filterEntrypoints: process.env.EMENDOR_HARNESS === "1" ? undefined : SHIPPED,
   webExt: {
     startUrls: ["http://localhost:3001"],
   },

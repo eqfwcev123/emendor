@@ -32,7 +32,7 @@ export async function copyPayload(markdown: string, slice: HTMLCanvasElement | n
     return "Copied.";
   } catch {
     await navigator.clipboard.writeText(markdown);
-    return "Copied the text. Use Copy slice 1 for the image.";
+    return "Copied the text. Use the slice buttons for the image.";
   }
 }
 

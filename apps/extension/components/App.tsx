@@ -68,6 +68,8 @@ export function App({ onClose }: { onClose: () => void }) {
   const [signedIn, setSignedIn] = useState(false);
   const [phase, setPhase] = useState<Phase>({ name: "region" });
   const [error, setError] = useState("");
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
 
   useEffect(() => {
     void browser.runtime.sendMessage({ type: "session-state" }).then((response) => {
@@ -79,6 +81,8 @@ export function App({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || busyRef.current) return;
+      // The editor owns Escape while it is open: it cancels an armed tool first.
+      if (phaseRef.current.name === "edit") return;
       if (runRef.current) {
         void cancelScroll().then(() => onClose());
         return;
