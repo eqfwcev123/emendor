@@ -8,7 +8,7 @@ test("Circle mode captures the box around the drawn loop", async ({ context }) =
   await page.keyboard.press("c");
   const toolbar = page.locator("emendor-ui .toolbar");
   await expect(toolbar.getByRole("button", { name: /Circle/ })).toHaveAttribute("aria-pressed", "true");
-  await expect(toolbar).toContainText("Circle what the LLM should see");
+  await expect(toolbar).toContainText("Circle what the AI should see");
 
   // A rough loop around the Profile card, centred at (300, 120).
   const points = Array.from({ length: 41 }, (_, index) => {
@@ -82,7 +82,7 @@ test("Element mode clicks capture plain div text, and the mode is remembered", a
   await page.keyboard.press("Escape");
   await expect(page.locator("emendor-ui .shell")).toHaveCount(0);
   await openOverlay(page);
-  await expect(page.locator("emendor-ui .toolbar")).toContainText("Click an element");
+  await expect(page.locator("emendor-ui .toolbar")).toContainText("Click any part of the page");
   await expect(page.locator("emendor-ui .toolbar").getByRole("button", { name: /Element/ })).toHaveAttribute(
     "aria-pressed",
     "true",

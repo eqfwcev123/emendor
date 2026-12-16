@@ -9,11 +9,10 @@ test("region capture opens the editor with the framed image and page text", asyn
 
   const shell = editor(page);
   await expect(shell.locator("button.copy")).toBeVisible();
-  await expect(shell.locator(".shell-head .meta")).toContainText("1 slice");
+  await expect(shell.locator(".shell-head .meta")).toContainText("1 image");
 
   await shell.locator("button.copy").click();
   await expect(shell.locator(".status")).toContainText("Image copied");
-  await shell.getByRole("button", { name: "Show text" }).click();
   const payload = shell.locator(".payload");
   await expect(payload).toContainText("# Checkout error rate");
   await expect(payload).toContainText("| 10:00 | 48 |");

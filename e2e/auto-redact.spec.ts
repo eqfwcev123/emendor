@@ -34,9 +34,11 @@ test("sensitive values are blacked out and replaced in the text; ordinary values
   await openOverlay(page);
   await dragRegion(page, REGION.from, REGION.to);
   const shell = editor(page);
-  await expect(shell.locator(".status")).toHaveText(
-    "Hid 4 items: 1 email, 1 phone number, 1 card number, 1 key · Undo shows them",
-  );
+  const panel = shell.locator(".redaction");
+  await expect(panel.locator(".side-title")).toHaveText("4 items hidden");
+  await expect(panel.locator(".tags span")).toHaveText(["1 email", "1 phone number", "1 card number", "1 key"]);
+  // The panel shows the exact text that will be pasted, already redacted.
+  await expect(shell.locator(".payload")).toContainText("Email [email hidden]");
 
   for (const name of ["email", "phone", "card", "key"] as const) {
     expect(await isBlack(page, spots[name]), `${name} is blacked out`).toBe(true);
@@ -62,7 +64,7 @@ test("Undo brings hidden items back, with a warning, and Redo hides them again",
   await openOverlay(page);
   await dragRegion(page, REGION.from, REGION.to);
   const shell = editor(page);
-  await expect(shell.locator(".status")).toContainText("Undo shows them");
+  await expect(shell.locator(".redaction")).toContainText("4 items hidden");
 
   await page.keyboard.press("Control+Z");
   await expect(shell.locator(".status.error")).toHaveText(
@@ -74,12 +76,22 @@ test("Undo brings hidden items back, with a warning, and Redo hides them again",
   await page.keyboard.press("Control+Shift+Z");
   expect(await isBlack(page, email)).toBe(true);
   expect(await copyText(page)).not.toContain("jane.doe@acme-corp.example");
+
+  // The panel's buttons do the same without the keyboard.
+  await shell.getByRole("button", { name: "Show them" }).click();
+  await expect(shell.locator(".redaction.exposed")).toContainText("Hidden items are visible");
+  expect(await isBlack(page, email)).toBe(false);
+  await expect(shell.locator(".payload")).toContainText("jane.doe@acme-corp.example");
+  await shell.getByRole("button", { name: "Hide them" }).click();
+  await expect(shell.locator(".redaction")).toContainText("4 items hidden");
+  expect(await isBlack(page, email)).toBe(true);
+  await expect(shell.locator(".payload")).not.toContainText("jane.doe@acme-corp.example");
 });
 
 test("turning automatic redaction off in the popup keeps captures as they are", async ({ context, extensionId }) => {
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-  const toggle = popup.getByRole("checkbox", { name: /Hide emails, phone numbers/ });
+  const toggle = popup.getByRole("switch", { name: "Hide personal data" });
   await expect(toggle).toBeChecked();
   await toggle.uncheck();
   await popup.close();
@@ -90,7 +102,8 @@ test("turning automatic redaction off in the popup keeps captures as they are", 
   await openOverlay(page);
   await dragRegion(page, REGION.from, REGION.to);
   const shell = editor(page);
-  await expect(shell.locator(".status")).toContainText("in history");
+  await expect(shell.locator("button.copy")).toBeVisible();
+  await expect(shell.locator(".redaction")).toHaveCount(0);
   expect(await isBlack(page, email)).toBe(false);
   expect(await copyText(page)).toContain("jane.doe@acme-corp.example");
 });
@@ -100,5 +113,6 @@ test("a capture with nothing sensitive is left alone", async ({ context }) => {
   await openFixture(page, "/long.html");
   await openOverlay(page);
   await dragRegion(page, { x: 20, y: 60 }, { x: 600, y: 400 });
-  await expect(editor(page).locator(".status")).toHaveText("Esc closes · 1 of 1 in history");
+  await expect(editor(page).locator("button.copy")).toBeVisible();
+  await expect(editor(page).locator(".redaction")).toHaveCount(0);
 });

@@ -10,8 +10,9 @@ import type { SelectMode } from "../../lib/settings";
  * Open it at chrome-extension://<id>/harness.html while `pnpm dev:extension`
  * runs, or serve `.output/chrome-mv3` over http and open /harness.html.
  */
-import "@fontsource/atkinson-hyperlegible/400.css";
-import "@fontsource/atkinson-hyperlegible/700.css";
+import "@fontsource/inter/400.css";
+import "@fontsource/inter/500.css";
+import "@fontsource/inter/600.css";
 import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import { createRoot } from "react-dom/client";
@@ -74,7 +75,7 @@ function makeCapture(width: number, height: number) {
     ctx.fillText(`acme.example / dashboards / checkout — screen ${screen}`, 24, top + 29);
 
     ctx.fillStyle = "#141311";
-    ctx.font = "bold 30px 'Atkinson Hyperlegible', sans-serif";
+    ctx.font = "bold 30px Inter, sans-serif";
     ctx.fillText("Checkout error rate", 24, top + 100);
     ctx.fillStyle = "#a03a22";
     ctx.font = "bold 30px 'JetBrains Mono', monospace";
@@ -89,7 +90,7 @@ function makeCapture(width: number, height: number) {
     });
 
     ctx.fillStyle = "#4a4840";
-    ctx.font = "15px 'Atkinson Hyperlegible', sans-serif";
+    ctx.font = "15px Inter, sans-serif";
     ctx.fillText("Reported by ops@acme.example — redact me", 24, top + 340);
 
     ctx.strokeStyle = "#b9bbb2";
@@ -209,6 +210,7 @@ function Harness() {
               : null
           }
           error=""
+          autoRedact
           mode={mode}
           onMode={setMode}
           onRegion={() => setView("editor")}

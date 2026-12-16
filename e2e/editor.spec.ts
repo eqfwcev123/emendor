@@ -94,7 +94,7 @@ test("crop trims the image; undo and redo step through history", async ({ contex
   await page.keyboard.press("Control+Shift+Z");
   expect(await canvasInfo(page)).toEqual(cropped);
   // Cropping keeps the automatic redaction in force.
-  await expect(shell.locator(".status")).toHaveText("Hid 1 item: 1 secret · Undo shows them");
+  await expect(shell.locator(".redaction .side-title")).toHaveText("1 item hidden");
 });
 
 test("Escape closes the editor and removes the overlay", async ({ context }) => {

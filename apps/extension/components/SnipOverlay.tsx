@@ -1,6 +1,8 @@
+import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { hostOf, type CssRect } from "../lib/capture";
 import type { SelectMode } from "../lib/settings";
+import { BoxIcon, CircleIcon, CloseIcon, ElementIcon, LogoMark, ScrollPageIcon, ShieldIcon } from "./icons";
 
 type ScrollSession = {
   count: number;
@@ -13,6 +15,8 @@ type ScrollSession = {
 type SnipOverlayProps = {
   recording: ScrollSession | null;
   error: string;
+  /** Whether automatic redaction will run on this capture. */
+  autoRedact: boolean;
   mode: SelectMode;
   onMode: (mode: SelectMode) => void;
   onRegion: (rect: CssRect) => void;
@@ -24,33 +28,10 @@ type SnipOverlayProps = {
   onClose: () => void;
 };
 
-function CloseIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-      <path d="M2 2 L13 13 M13 2 L2 13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ScrollIcon() {
-  return (
-    <svg width="14" height="15" viewBox="0 0 14 15" fill="none" aria-hidden="true">
-      <path
-        d="M7 1 V11 M3.2 7.4 L7 11.2 L10.8 7.4"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <path d="M1.5 13.5 H12.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-const MODES: { mode: SelectMode; label: string; key: string; hint: string }[] = [
-  { mode: "box", label: "Box", key: "B", hint: "Drag to frame a region" },
-  { mode: "circle", label: "Circle", key: "C", hint: "Circle what the LLM should see" },
-  { mode: "element", label: "Element", key: "E", hint: "Click an element · ↑ ↓ widen or narrow" },
+const MODES: { mode: SelectMode; label: string; key: string; hint: string; Icon: () => React.ReactElement }[] = [
+  { mode: "box", label: "Box", key: "B", hint: "Drag to frame a region", Icon: BoxIcon },
+  { mode: "circle", label: "Circle", key: "C", hint: "Circle what the AI should see", Icon: CircleIcon },
+  { mode: "element", label: "Element", key: "E", hint: "Click any part of the page · ↑ ↓ wider or narrower", Icon: ElementIcon },
 ];
 
 const CIRCLE_PAD = 10;
@@ -76,6 +57,7 @@ function describeElement(element: Element) {
 export function SnipOverlay({
   recording,
   error,
+  autoRedact,
   mode,
   onMode,
   onRegion,
@@ -332,7 +314,9 @@ export function SnipOverlay({
                 top: Math.max(8, Math.min(window.innerHeight - 36, hole.top + hole.height + 8)),
               }}
             >
-              {Math.round(hole.width)} × {Math.round(hole.height)}
+              <b>
+                {Math.round(hole.width)} × {Math.round(hole.height)}
+              </b>
               <span>release to capture</span>
             </div>
           </>
@@ -378,8 +362,10 @@ export function SnipOverlay({
         </div>
       ) : (
         <div className="toolbar">
-          <span className="wordmark">Emendor</span>
-          <span className="divider" />
+          <span className="brand">
+            <LogoMark />
+            <span className="wordmark">Emendor</span>
+          </span>
           <div className="seg modes" role="group" aria-label="Selection mode">
             {MODES.map((item) => (
               <button
@@ -389,6 +375,7 @@ export function SnipOverlay({
                 title={`${item.label} (${item.key})`}
                 onClick={() => onMode(item.mode)}
               >
+                <item.Icon />
                 {item.label}
                 <span className="kbd">{item.key}</span>
               </button>
@@ -399,11 +386,22 @@ export function SnipOverlay({
           </p>
           <span className="divider" />
           <button type="button" className="btn ghost" aria-label="Capture a scrolling page" onClick={onScroll}>
-            <ScrollIcon />
-            <span className="label-long">Capture a scrolling page</span>
+            <ScrollPageIcon />
+            <span className="label-long">Scrolling page</span>
             <span className="label-short">Scroll</span>
             <span className="kbd">S</span>
           </button>
+          <span
+            className={autoRedact ? "pill" : "pill off"}
+            title={
+              autoRedact
+                ? "Emails, phone numbers, card numbers and keys are blacked out automatically. Turn this off in the Emendor popup."
+                : "Automatic redaction is off. Turn it on in the Emendor popup."
+            }
+          >
+            <ShieldIcon />
+            <span className="pill-label">{autoRedact ? "Hiding secrets" : "Not hiding secrets"}</span>
+          </span>
           <button type="button" className="icon-btn" aria-label="Cancel the capture" title="Cancel (Esc)" onClick={onClose}>
             <CloseIcon />
           </button>
@@ -433,13 +431,13 @@ function ElementHighlight({ element }: { element: Element | null }) {
       <div
         className="size-chip"
         style={{
-          left: Math.max(8, Math.min(window.innerWidth - 260, left)),
+          left: Math.max(8, Math.min(window.innerWidth - 420, left)),
           top: top > 40 ? top - 34 : Math.min(window.innerHeight - 36, bottom + 8),
         }}
       >
-        {describeElement(element)}
+        <b>{describeElement(element)}</b>
         <span>
-          {Math.round(rect.width)} × {Math.round(rect.height)} · click to capture
+          {Math.round(rect.width)} × {Math.round(rect.height)} · ↑ wider · ↓ narrower · click to capture
         </span>
       </div>
     </>

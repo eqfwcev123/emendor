@@ -431,6 +431,7 @@ export function App({ onClose }: { onClose: () => void }) {
         <SnipOverlay
           recording={phase.name === "scroll" ? phase : null}
           error={error}
+          autoRedact={autoRedact}
           mode={mode}
           onMode={changeMode}
           onRegion={(rect) => void onRegion(rect)}

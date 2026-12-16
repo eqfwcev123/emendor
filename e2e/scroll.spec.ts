@@ -36,11 +36,11 @@ test("scroll capture stitches the whole page in order without repeating the fixe
   const shell = editor(page);
   await expect(shell.locator("button.copy")).toBeVisible();
   // The email on the third screen was hidden as that screen was captured.
-  await expect(shell.locator(".status")).toHaveText("Hid 1 item: 1 email · Undo shows them");
+  await expect(shell.locator(".redaction .side-title")).toHaveText("1 item hidden");
   const size = await canvasInfo(page);
   expect(size.width).toBe(1200);
   expect(size.height).toBe(2000);
-  await expect(shell.locator(".shell-head .meta")).toContainText("2 slices");
+  await expect(shell.locator(".shell-head .meta")).toContainText("2 images");
 
   // Each 500px band sits where it sits on the page.
   for (const [y, color] of [[250, BEIGE], [750, BLUE], [1250, BEIGE], [1750, BLUE]] as const) {
@@ -59,7 +59,6 @@ test("scroll capture stitches the whole page in order without repeating the fixe
 
   // Text from every screen is kept, once each.
   await shell.locator("button.copy").click();
-  await shell.getByRole("button", { name: "Show text" }).click();
   const payload = shell.locator(".payload");
   for (const part of ["Part 1", "Part 2", "Part 3", "Part 4"]) await expect(payload).toContainText(part);
   await expect(payload).toContainText("Contact [email hidden] for access.");

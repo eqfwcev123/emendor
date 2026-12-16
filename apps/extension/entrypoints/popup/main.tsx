@@ -1,10 +1,11 @@
-import { BILLING_ENABLED, HOSTING_ENABLED, COPY, type Plan } from "@emendor/shared";
+import { BILLING_ENABLED, HOSTING_ENABLED, type Plan } from "@emendor/shared";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { browser } from "wxt/browser";
 import { getGeminiKey, setGeminiKey } from "../../lib/gemini";
 import { appUrl } from "../../lib/session";
-import { getAutoRedact, setAutoRedact } from "../../lib/settings";
+import { getAutoRedact, getSelectMode, setAutoRedact, setSelectMode, type SelectMode } from "../../lib/settings";
+import { BoxIcon, CheckIcon, CircleIcon, ElementIcon, FrameIcon, LogoMark } from "../../components/icons";
 import "./style.css";
 
 function Popup() {
@@ -17,6 +18,12 @@ function Popup() {
   const [keyDraft, setKeyDraft] = useState("");
   const [keyNote, setKeyNote] = useState("");
   const [autoRedact, setAutoRedactState] = useState(true);
+  const [mode, setMode] = useState<SelectMode>("box");
+
+  function chooseMode(next: SelectMode) {
+    setMode(next);
+    void setSelectMode(next);
+  }
 
   async function refresh() {
     try {
@@ -33,6 +40,9 @@ function Popup() {
   }
 
   useEffect(() => {
+    void getSelectMode()
+      .then(setMode)
+      .catch(() => setMode("box"));
     void getAutoRedact()
       .then(setAutoRedactState)
       .catch(() => setAutoRedactState(true));
@@ -109,48 +119,65 @@ function Popup() {
     setKeyNote("Removed.");
   }
 
+  const modes: { id: SelectMode; label: string; Icon: () => React.ReactElement }[] = [
+    { id: "box", label: "Box", Icon: BoxIcon },
+    { id: "circle", label: "Circle", Icon: CircleIcon },
+    { id: "element", label: "Element", Icon: ElementIcon },
+  ];
+  const version = browser.runtime.getManifest?.().version ?? "";
+
   return (
     <main>
-      <h1>Emendor</h1>
-      {HOSTING_ENABLED ? <p className="readout">{plan === "pro" ? "Pro" : "Free"}</p> : null}
-      {HOSTING_ENABLED && email ? <p className="readout">{email}</p> : null}
-      <p>{shortcut ? `Shortcut: ${shortcut}` : shortcut === "" ? "Ctrl+Shift+X is not assigned in this Chrome." : COPY.shortcutHint}</p>
-      {error ? <p className="error">{error}</p> : null}
-      <button className="frame" type="button" onClick={() => void framePage()}>
-        Frame this page
-      </button>
-      {shortcut === "" ? (
-        <p>
-          <button type="button" onClick={() => void openShortcuts()}>
-            Set shortcut
-          </button>
-        </p>
-      ) : null}
-      {HOSTING_ENABLED ? (
-      <p>
-        {signedIn ? (
-          <button type="button" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        ) : (
-          <button type="button" onClick={() => void signIn()}>
-            Sign in
-          </button>
-        )}
-        {BILLING_ENABLED ? (
-          <button type="button" onClick={() => void openBilling()}>
-            Upgrade
-          </button>
-        ) : signedIn ? (
-          <button type="button" onClick={() => void openLibrary()}>
-            Library
-          </button>
+      <header className="head">
+        <LogoMark size={26} />
+        <div>
+          <h1>Emendor</h1>
+          <p className="tagline">Screens and text, ready for your AI chat</p>
+        </div>
+      </header>
+
+      <section className="capture">
+        <button className="frame" type="button" onClick={() => void framePage()}>
+          <FrameIcon />
+          Capture this page
+          <span className="grow" />
+          {shortcut ? <span className="kbd">{shortcut}</span> : null}
+        </button>
+        {shortcut === "" ? (
+          <p className="hint center">
+            No shortcut is set.{" "}
+            <button type="button" className="link" onClick={() => void openShortcuts()}>
+              Set one
+            </button>
+          </p>
         ) : null}
-      </p>
-      ) : null}
-      <label className="toggle">
+        <div className="modes" role="group" aria-label="Start in mode">
+          {modes.map(({ id, label, Icon }) => (
+            <button key={id} type="button" aria-pressed={mode === id} onClick={() => chooseMode(id)}>
+              <Icon />
+              {label}
+            </button>
+          ))}
+        </div>
+        <p className="hint center">Starts in {modes.find((item) => item.id === mode)?.label} mode · switch with B, C or E</p>
+        {error ? <p className="error">{error}</p> : null}
+      </section>
+
+      <section className="row">
+        <div className="grow">
+          <label htmlFor="auto-redact" className="title">
+            Hide personal data
+          </label>
+          <p className="hint" id="auto-redact-hint">
+            Emails, phone numbers, card numbers and API keys are blacked out before anything is copied.
+          </p>
+        </div>
         <input
+          id="auto-redact"
+          className="switch"
           type="checkbox"
+          role="switch"
+          aria-describedby="auto-redact-hint"
           checked={autoRedact}
           onChange={(event) => {
             const on = event.target.checked;
@@ -158,22 +185,30 @@ function Popup() {
             void setAutoRedact(on);
           }}
         />
-        <span>
-          Hide emails, phone numbers, card numbers and keys automatically
-        </span>
-      </label>
+      </section>
+
       <section className="gemini">
-        <h2>Read text with Gemini</h2>
+        <div className="title-row">
+          <label htmlFor="gemini-key" className="title">
+            Read text from images
+          </label>
+          <span className="tag">Optional</span>
+        </div>
+        <p className="hint">For charts and screenshots inside pages. Uses your own Gemini key, kept in this browser.</p>
         {hasKey ? (
-          <p>
-            <span className="readout">Key saved</span>
+          <div className="saved">
+            <span className="ok">
+              <CheckIcon />
+              Key saved
+            </span>
             <button type="button" className="quiet" onClick={() => void removeKey()}>
               Remove
             </button>
-          </p>
+          </div>
         ) : (
           <form onSubmit={(event) => void saveKey(event)}>
             <input
+              id="gemini-key"
               type="password"
               autoComplete="off"
               spellCheck={false}
@@ -185,15 +220,41 @@ function Popup() {
             <button type="submit">Save</button>
           </form>
         )}
-        <p className="hint">
-          Your key stays in this browser and is sent only to Google. Get one free at{" "}
-          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
-            aistudio.google.com/apikey
-          </a>
-          .
-        </p>
         {keyNote ? <p className="hint">{keyNote}</p> : null}
+        {hasKey ? null : (
+          <a className="small-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+            Get a free key from Google AI Studio
+          </a>
+        )}
       </section>
+
+      {HOSTING_ENABLED ? (
+        <section className="account">
+          {email ? <p className="hint">{email}</p> : null}
+          {signedIn ? (
+            <button type="button" className="quiet" onClick={() => void signOut()}>
+              Sign out
+            </button>
+          ) : (
+            <button type="button" className="quiet" onClick={() => void signIn()}>
+              Sign in
+            </button>
+          )}
+          {BILLING_ENABLED ? (
+            <button type="button" className="quiet" onClick={() => void openBilling()}>
+              {plan === "pro" ? "Pro" : "Upgrade"}
+            </button>
+          ) : signedIn ? (
+            <button type="button" className="quiet" onClick={() => void openLibrary()}>
+              Library
+            </button>
+          ) : null}
+        </section>
+      ) : null}
+
+      <footer className="foot">
+        <span>{version ? `v${version} · ` : ""}No account needed</span>
+      </footer>
     </main>
   );
 }

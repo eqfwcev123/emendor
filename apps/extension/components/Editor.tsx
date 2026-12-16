@@ -3,6 +3,20 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import { copyImage, copyLabel, copyStatus, copyText, payloadMarkdown } from "../lib/clipboard";
 import { cropCanvas, sliceCanvas } from "../lib/capture";
+import {
+  CheckIcon,
+  CloseIcon,
+  CropIcon,
+  ImageIcon,
+  LogoMark,
+  ReadTextIcon,
+  RedactIcon,
+  RedoIcon,
+  ShieldIcon,
+  ShieldOffIcon,
+  TextIcon,
+  UndoIcon,
+} from "./icons";
 
 type Tool = "crop" | "redact" | null;
 
@@ -25,67 +39,6 @@ const IS_MAC =
 const COPY_KEY = IS_MAC ? "⌘C" : "Ctrl+C";
 const UNDO_HINT = IS_MAC ? "Undo (⌘Z)" : "Undo (Ctrl+Z)";
 const REDO_HINT = IS_MAC ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Shift+Z)";
-
-function CloseIcon() {
-  return (
-    <svg width="15" height="15" viewBox="0 0 15 15" fill="none" aria-hidden="true">
-      <path d="M2 2 L13 13 M13 2 L2 13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function CropIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-      <path
-        d="M3.5 0.5 V10.5 H13.5 M0.5 3.5 H10.5 V13.5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function RedactIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-      <rect x="1" y="4" width="12" height="6" rx="1" fill="currentColor" />
-    </svg>
-  );
-}
-
-function UndoIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M6 3 L2.5 6.5 L6 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M2.5 6.5 H9 a4 4 0 0 1 0 8 H6.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function RedoIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path d="M10 3 L13.5 6.5 L10 10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M13.5 6.5 H7 a4 4 0 0 0 0 8 H9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function CheckIcon() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-      <path
-        d="M1.5 6.5 L4.5 9.5 L10.5 2.5"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -271,7 +224,6 @@ export function Editor({
   const [copiedSlice, setCopiedSlice] = useState(-1);
   // Which clipboard write the copy button does next: each slice, then the text.
   const [copyStep, setCopyStep] = useState(0);
-  const [showText, setShowText] = useState(false);
   // Text Gemini read from the current image. It is dropped whenever the image
   // changes, because it would describe pixels that are no longer there.
   const [ocrText, setOcrText] = useState<string | null>(null);
@@ -283,7 +235,12 @@ export function Editor({
   // tracked, so the editor always knows whether the hidden items are back.
   const coveredRef = useRef(new WeakSet<HTMLCanvasElement>());
   const startedRef = useRef(false);
-  if (!startedRef.current && autoRedaction) coveredRef.current.add(canvas);
+  // The capture as automatic redaction left it, for "Hide them".
+  const firstRedactedRef = useRef<HTMLCanvasElement | null>(null);
+  if (!startedRef.current && autoRedaction) {
+    coveredRef.current.add(canvas);
+    firstRedactedRef.current ??= canvas;
+  }
   const autoActive = autoRedaction !== null && coveredRef.current.has(canvas);
   const pageText = autoRedaction && !autoActive ? autoRedaction.rawMarkdown : markdown;
   const text = ocrText ?? (redacted ? "" : pageText);
@@ -292,8 +249,9 @@ export function Editor({
   }, [canvas, text]);
   const sliceCount = sliceOffsets(canvas.height).length;
 
-  function present(entry: HTMLCanvasElement, record = true) {
-    if (coveredRef.current.has(canvas)) coveredRef.current.add(entry);
+  /** Shows a new image. It stays redacted if the one it was made from was, unless `inherit` is false. */
+  function present(entry: HTMLCanvasElement, record = true, inherit = true) {
+    if (inherit && coveredRef.current.has(canvas)) coveredRef.current.add(entry);
     if (record) {
       historyRef.current = historyRef.current.slice(0, indexRef.current + 1);
       historyRef.current.push(entry);
@@ -337,10 +295,31 @@ export function Editor({
     startedRef.current = true;
   }, [canvas]);
 
+  // Show the whole image when it can be read that way: never larger than its
+  // real size, and as large as the space allows. A long scroll capture would be
+  // a thin strip at full height, so it keeps the width and scrolls instead.
+  useLayoutEffect(() => {
+    const body = slotRef.current?.parentElement;
+    if (!body) return;
+    const fit = () => {
+      const availableWidth = Math.max(40, body.clientWidth - 40);
+      const availableHeight = Math.max(40, body.clientHeight - 40);
+      const natural = canvas.width / (window.devicePixelRatio || 1);
+      const aspect = canvas.height / Math.max(1, canvas.width);
+      const byWidth = Math.min(availableWidth, natural);
+      const byHeight = Math.min(byWidth, availableHeight / aspect);
+      const width = byHeight >= byWidth * 0.5 ? byHeight : byWidth;
+      canvas.style.width = `${Math.floor(width)}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(body);
+    return () => observer.disconnect();
+  }, [canvas]);
+
   useEffect(() => {
     const slot = slotRef.current;
     if (!slot) return;
-    canvas.style.width = "100%";
     canvas.style.height = "auto";
     canvas.style.display = "block";
     canvas.style.cursor = tool === "redact" ? "crosshair" : "default";
@@ -454,7 +433,9 @@ export function Editor({
   }
 
   async function copySlice(index: number) {
-    const slice = slices?.[index];
+    const images = slices ?? sliceCanvas(canvas);
+    if (!slices) setSlices(images);
+    const slice = images[index];
     if (!slice) return;
     setError("");
     setLink("");
@@ -556,6 +537,20 @@ export function Editor({
     onCanvasRef.current(historyRef.current[nextIndex]);
   }
 
+  function showHidden() {
+    if (!autoRedaction) return;
+    setStatus("");
+    present(autoRedaction.original, true, false);
+  }
+
+  function hideAgain() {
+    const redactedCapture = firstRedactedRef.current;
+    if (!redactedCapture) return;
+    setStatus("");
+    setRedacted(false);
+    present(redactedCapture, true, false);
+  }
+
   function armCrop() {
     if (tool === "crop") {
       setTool(null);
@@ -637,9 +632,8 @@ export function Editor({
         : { tone: "", text: "Drag a handle to trim." };
     }
     if (tool === "redact") return { tone: "", text: "Drag over anything that should not leave your screen." };
-    if (autoRedaction) {
-      if (autoActive && !redacted && !ocrText) return { tone: "", text: `${autoRedaction.summary} · Undo shows them` };
-      if (!autoActive) return { tone: "error", text: "Automatic redaction is undone: hidden items are visible again." };
+    if (autoRedaction && !autoActive) {
+      return { tone: "error", text: "Automatic redaction is undone: hidden items are visible again." };
     }
     if (redacted && !ocrText) {
       return { tone: "", text: "Redacted: page text is left out. Read text rebuilds it from the image." };
@@ -650,21 +644,37 @@ export function Editor({
         text: `Free stops at ${FREE_SCROLL_FRAMES} screens and adds a watermark · Pro goes to ${PRO_SCROLL_FRAMES}`,
       };
     }
-    return { tone: "", text: `Esc closes · ${historyIndex + 1} of ${historySize} in history` };
+    return {
+      tone: "",
+      text:
+        sliceCount === 1
+          ? "Copy the image and paste it into your chat, then copy the text."
+          : `This capture is ${sliceCount} images. Copy and paste each in order, then the text.`,
+    };
   }
 
   const line = statusLine();
   const cropping = tool === "crop";
+  const stepCount = (slices?.length ?? sliceCount) + 1;
+  const livePayload = payloadMarkdown(text, sliceCount, location.href);
+  const hiddenTags = autoRedaction ? (autoRedaction.summary.split(": ")[1] ?? "").split(", ").filter(Boolean) : [];
+  const hiddenTotal = autoRedaction ? autoRedaction.summary.replace(/^Hid /, "").split(":")[0] : "";
 
   return (
     <div className="overlay editor">
       <div className="shell">
         <header className="shell-head">
-          <span className="wordmark">Emendor</span>
+          <span className="brand">
+            <LogoMark />
+            <span className="wordmark">Emendor</span>
+          </span>
           <span className="meta">
-            {canvas.width} × {canvas.height} · {sliceCount} {sliceCount === 1 ? "slice" : "slices"}
+            {canvas.width} × {canvas.height} · {sliceCount} {sliceCount === 1 ? "image" : "images"}
           </span>
           <span className="spacer" />
+          <span className="source" title={location.href}>
+            {location.host + location.pathname}
+          </span>
           {BILLING_ENABLED && signedIn ? (
             <span className={plan === "pro" ? "chip pro" : "chip"}>{plan === "pro" ? "Pro" : "Free"}</span>
           ) : null}
@@ -673,113 +683,159 @@ export function Editor({
           </button>
         </header>
 
-        <div className="shell-body">
-          <div className="canvas-slot" ref={slotRef}>
-            {cropping && cropBox ? <CropFrame canvas={canvas} box={cropBox} onChange={setCropBox} /> : null}
+        <div className="shell-main">
+          <div className="shell-body">
+            <div className="canvas-slot" ref={slotRef}>
+              {cropping && cropBox ? <CropFrame canvas={canvas} box={cropBox} onChange={setCropBox} /> : null}
+            </div>
           </div>
+
+          <aside className="side" aria-label="What you will paste">
+            {autoRedaction ? (
+              autoActive ? (
+                <section className="side-block redaction">
+                  <div className="side-title">
+                    <ShieldIcon size={16} />
+                    {hiddenTotal} hidden
+                  </div>
+                  <div className="tags">
+                    {hiddenTags.map((tag) => (
+                      <span key={tag}>{tag}</span>
+                    ))}
+                  </div>
+                  <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} onClick={showHidden}>
+                    Show them
+                  </button>
+                </section>
+              ) : (
+                <section className="side-block redaction exposed">
+                  <div className="side-title">
+                    <ShieldOffIcon size={16} />
+                    Hidden items are visible
+                  </div>
+                  <p>Anything you copy now includes them.</p>
+                  <button type="button" className="link-btn" style={{ alignSelf: "flex-start" }} onClick={hideAgain}>
+                    Hide them
+                  </button>
+                </section>
+              )
+            ) : null}
+
+            {sliceCount > 1 ? (
+              <>
+                <div className="side-label">Images</div>
+                <div className="slice-strip">
+                  {Array.from({ length: slices?.length ?? sliceCount }, (_, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      className={copiedSlice === index ? "slice-btn is-copied" : "slice-btn"}
+                      aria-label={`Copy slice ${index + 1}`}
+                      onClick={() => void copySlice(index)}
+                    >
+                      {copiedSlice === index ? <CheckIcon size={12} /> : null}
+                      {index + 1}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+
+            <div className="side-label">
+              Text you'll paste
+              <span>{ocrText !== null ? "Read by Gemini" : "Markdown"}</span>
+            </div>
+            <pre className="payload">{livePayload}</pre>
+          </aside>
         </div>
 
-        {showText && payload ? <pre className="payload">{payload}</pre> : null}
-
-        {slices && slices.length > 0 ? (
-          <div className="slice-strip">
-            <span className="meta">Slices</span>
-            {slices.map((_, index) => (
-              <button
-                key={index}
-                type="button"
-                className={copiedSlice === index ? "slice-btn is-copied" : "slice-btn"}
-                aria-label={`Copy slice ${index + 1}`}
-                onClick={() => void copySlice(index)}
-              >
-                {copiedSlice === index ? <CheckIcon /> : null}
-                {index + 1}
-              </button>
-            ))}
-            <span className="spacer" />
-            <button type="button" className="btn ghost" aria-pressed={showText} onClick={() => setShowText(!showText)}>
-              {showText ? "Hide text" : "Show text"}
+        <footer className="shell-foot">
+          <div className={cropping ? "seg locked" : "seg"} role="group" aria-label="Editing tool">
+            <button type="button" aria-pressed={tool === "crop"} disabled={cropping} onClick={armCrop}>
+              <CropIcon />
+              Crop
+            </button>
+            <button type="button" aria-pressed={tool === "redact"} disabled={cropping} onClick={armRedact}>
+              <RedactIcon />
+              Redact
             </button>
           </div>
-        ) : null}
 
-        <footer className="shell-foot">
-          <div className="bar">
-            <div className={cropping ? "seg locked" : "seg"} role="group" aria-label="Editing tool">
-              <button type="button" aria-pressed={tool === "crop"} disabled={cropping} onClick={armCrop}>
-                <CropIcon />
-                Crop
+          {cropping ? null : (
+            <div className="group" role="group" aria-label="History">
+              <button
+                type="button"
+                className="icon-btn strong"
+                aria-label="Undo"
+                title={UNDO_HINT}
+                disabled={!canBack}
+                onClick={() => stepHistory(-1)}
+              >
+                <UndoIcon />
               </button>
-              <button type="button" aria-pressed={tool === "redact"} disabled={cropping} onClick={armRedact}>
-                <RedactIcon />
-                Redact
+              <button
+                type="button"
+                className="icon-btn strong"
+                aria-label="Redo"
+                title={REDO_HINT}
+                disabled={!canForward}
+                onClick={() => stepHistory(1)}
+              >
+                <RedoIcon />
               </button>
             </div>
+          )}
 
-            <span className="divider" />
-
-            {cropping ? (
-              <span className="meta">Drag a handle, or drag inside to keep one area</span>
+          <p className={`status ${line.tone}`.trim()} aria-live="polite">
+            {link ? (
+              <a href={link} target="_blank" rel="noreferrer" style={{ color: "inherit" }}>
+                {link}
+              </a>
             ) : (
-              <div className="group" role="group" aria-label="History">
-                <button
-                  type="button"
-                  className="icon-btn strong"
-                  aria-label="Undo"
-                  title={UNDO_HINT}
-                  disabled={!canBack}
-                  onClick={() => stepHistory(-1)}
-                >
-                  <UndoIcon />
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn strong"
-                  aria-label="Redo"
-                  title={REDO_HINT}
-                  disabled={!canForward}
-                  onClick={() => stepHistory(1)}
-                >
-                  <RedoIcon />
-                </button>
-              </div>
+              line.text
             )}
+          </p>
 
-            <span className="spacer" />
-
-            {cropping ? (
-              <>
-                <button type="button" className="btn ghost" onClick={disarm}>
-                  Cancel
-                  <span className="kbd">Esc</span>
-                </button>
-                <button type="button" className="btn primary" onClick={applyCrop}>
-                  Apply crop
-                  <span className="kbd">⏎</span>
-                </button>
-              </>
-            ) : (
-              <>
+          {cropping ? (
+            <>
+              <button type="button" className="btn ghost" onClick={disarm}>
+                Cancel
+                <span className="kbd">Esc</span>
+              </button>
+              <button type="button" className="btn primary" onClick={applyCrop}>
+                Apply crop
+                <span className="kbd">⏎</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={busy}
+                aria-pressed={ocrText !== null}
+                title="Read the image with your own Gemini key"
+                onClick={() => void readText()}
+              >
+                <ReadTextIcon />
+                {ocrText !== null ? "Text read" : "Read text"}
+              </button>
+              {HOSTING_ENABLED ? (
                 <button
                   type="button"
                   className="btn ghost"
                   disabled={busy}
-                  aria-pressed={ocrText !== null}
-                  title="Read the image with your own Gemini key"
-                  onClick={() => void readText()}
+                  onClick={signedIn ? () => void host() : () => void signIn()}
                 >
-                  {ocrText !== null ? "Text read" : "Read text"}
+                  {signedIn ? "Magic link" : "Sign in to host"}
                 </button>
-                {HOSTING_ENABLED ? (
-                  <button
-                    type="button"
-                    className="btn ghost"
-                    disabled={busy}
-                    onClick={signedIn ? () => void host() : () => void signIn()}
-                  >
-                    {signedIn ? "Magic link" : "Sign in to host"}
-                  </button>
-                ) : null}
+              ) : null}
+              <div className="copy-wrap">
+                <span className="steps" aria-hidden="true">
+                  {Array.from({ length: stepCount }, (_, index) => (
+                    <i key={index} className={index <= copyStep ? "done" : undefined} />
+                  ))}
+                </span>
                 <button
                   type="button"
                   className="btn primary copy"
@@ -787,16 +843,13 @@ export function Editor({
                   data-step={copyStep}
                   onClick={() => void copy()}
                 >
+                  {copyStep >= (slices?.length ?? sliceCount) ? <TextIcon /> : <ImageIcon />}
                   {copyLabel(copyStep, slices?.length ?? sliceCount)}
                   <span className="kbd">{COPY_KEY}</span>
                 </button>
-              </>
-            )}
-          </div>
-
-          <p className={line.tone ? `status ${line.tone}` : "status"} aria-live="polite">
-            {line.text}
-          </p>
+              </div>
+            </>
+          )}
         </footer>
       </div>
     </div>
