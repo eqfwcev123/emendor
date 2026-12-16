@@ -12,8 +12,15 @@ const SHIPPED = ["background", "content", "popup"];
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   filterEntrypoints: process.env.EMENDOR_HARNESS === "1" ? undefined : SHIPPED,
+  // A fixed port of its own, so another project's server on 3000 can't take
+  // the dev server's live-reload connection.
+  dev: {
+    server: { port: 3130 },
+  },
   webExt: {
-    startUrls: ["http://localhost:3001"],
+    // A real page to try a capture on. The web app on :3001 is only needed for
+    // sign-in and magic links, which are off (HOSTING_ENABLED).
+    startUrls: ["https://en.wikipedia.org/wiki/Screenshot"],
   },
   vite: () => ({
     plugins: [tailwindcss()],
@@ -22,7 +29,9 @@ export default defineConfig({
     name: "Emendor",
     description: "Frame the part an LLM should see.",
     key: extensionKey,
-    permissions: ["activeTab", "scripting", "storage", "identity", "tabs"],
+    // Add "identity" back when sign-in returns (HOSTING_ENABLED in packages/shared):
+    // lib/session.ts uses it for the sign-in window.
+    permissions: ["activeTab", "scripting", "storage", "tabs"],
     host_permissions: ["<all_urls>"],
     commands: {
       "toggle-overlay": {

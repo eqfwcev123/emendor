@@ -1,3 +1,5 @@
+import { HOSTING_ENABLED } from "@emendor/shared";
+import { redirect } from "next/navigation";
 import { Header } from "@/components/header";
 import { LoginForm } from "./login-form";
 
@@ -8,6 +10,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{ source?: string; callback?: string; next?: string }>;
 }) {
+  if (!HOSTING_ENABLED) redirect("/");
   const params = await searchParams;
   return (
     <>

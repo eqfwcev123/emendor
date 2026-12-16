@@ -327,3 +327,50 @@ code {
 
   .hero { padding-top: 36px; }
 }
+
+/* Long-form pages such as the privacy policy. */
+.policy {
+  max-width: 720px;
+}
+
+.policy h2 {
+  margin-top: 36px;
+  font-size: 22px;
+}
+
+.policy p,
+.policy li {
+  line-height: 1.65;
+}
+
+.policy h2 + p,
+.policy h2 + ul {
+  margin-top: 10px;
+}
+
+.policy p {
+  margin: 0 0 12px;
+}
+
+.policy ul {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 12px;
+  padding-left: 22px;
+  list-style: disc;
+}
+
+.policy li::marker {
+  color: var(--accent, currentColor);
+}
+
+.policy .lede {
+  max-width: none;
+  margin-top: 20px;
+  font-size: 18px;
+}
+
+.policy a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

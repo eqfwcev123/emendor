@@ -62,6 +62,8 @@ export async function getAccessToken() {
 }
 
 export async function signIn() {
+  // The identity permission is left out while sign-in is turned off.
+  if (!browser.identity) throw new Error("Sign-in is turned off in this version of Emendor.");
   const redirect = browser.identity.getRedirectURL();
   const url = `${appUrl()}/login?source=extension&callback=${encodeURIComponent(redirect)}`;
   const response = await browser.identity.launchWebAuthFlow({ url, interactive: true });

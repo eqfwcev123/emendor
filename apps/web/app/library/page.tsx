@@ -1,4 +1,4 @@
-import { CAPTURE_TTL_DAYS, COPY, MAGIC_LINK_LIMIT, captureCutoff, daysLeft } from "@emendor/shared";
+import { CAPTURE_TTL_DAYS, COPY, HOSTING_ENABLED, MAGIC_LINK_LIMIT, captureCutoff, daysLeft } from "@emendor/shared";
 import { redirect } from "next/navigation";
 import { Brackets } from "@/components/brackets";
 import { Header } from "@/components/header";
@@ -8,6 +8,7 @@ import { assetsOf, hostOf, type CaptureRow } from "@/lib/captures";
 export const dynamic = "force-dynamic";
 
 export default async function LibraryPage() {
+  if (!HOSTING_ENABLED) redirect("/");
   const context = await getPageContext();
   if (!context.configured) {
     return (
