@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Northwind · Checkout health</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; background: #f5f6f8; color: #1f2430; }
+  .top { display: flex; align-items: center; gap: 24px; height: 56px; padding: 0 28px; background: #fff; border-bottom: 1px solid #e4e6eb; }
+  .top b { font-size: 16px; }
+  .top nav { display: flex; gap: 18px; color: #6b7280; }
+  .top nav .on { color: #1f2430; font-weight: 600; }
+  .top .who { margin-left: auto; color: #6b7280; }
+  main { padding: 24px 28px; display: grid; grid-template-columns: 1.6fr 1fr; gap: 20px; }
+  h1 { grid-column: 1 / -1; margin: 0; font-size: 22px; }
+  .card { background: #fff; border: 1px solid #e4e6eb; border-radius: 12px; padding: 18px 20px; }
+  .card h2 { margin: 0 0 4px; font-size: 15px; }
+  .muted { color: #6b7280; font-size: 13px; }
+  .kpis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  .kpi .v { font-size: 26px; font-weight: 650; margin-top: 4px; }
+  .up { color: #c2410c; } .down { color: #15803d; }
+  svg { width: 100%; height: 230px; display: block; margin-top: 10px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  td, th { text-align: left; padding: 9px 4px; border-bottom: 1px solid #eef0f3; }
+  th { color: #6b7280; font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; background: #fff1e6; color: #c2410c; }
+  .pill.ok { background: #e8f7ee; color: #15803d; }
+  .owner p { margin: 6px 0; }
+  code { font: 12px ui-monospace, Menlo, monospace; background: #f3f4f6; padding: 2px 6px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<header class="top"><b>Northwind</b><nav><span>Overview</span><span class="on">Checkout</span><span>Payments</span><span>Alerts</span></nav><span class="who">Production · last 24 h</span></header>
+<main>
+  <h1>Checkout health</h1>
+  <div class="kpis">
+    <div class="card kpi"><div class="muted">Error rate</div><div class="v up">2.4%</div><div class="muted">+1.9 pts since 10:00</div></div>
+    <div class="card kpi"><div class="muted">p95 latency</div><div class="v">812 ms</div><div class="muted">+140 ms</div></div>
+    <div class="card kpi"><div class="muted">Orders</div><div class="v">18,204</div><div class="muted">−3.1%</div></div>
+    <div class="card kpi"><div class="muted">Conversion</div><div class="v down">3.8%</div><div class="muted">steady</div></div>
+  </div>
+  <section class="card" id="chart">
+    <h2>Failed checkouts per hour</h2>
+    <div class="muted">Spike starts with the 10:00 deploy (v4.18.2)</div>
+    <svg viewBox="0 0 600 230" preserveAspectRatio="none">
+      <g stroke="#eef0f3"><line x1="0" y1="50" x2="600" y2="50"/><line x1="0" y1="110" x2="600" y2="110"/><line x1="0" y1="170" x2="600" y2="170"/></g>
+      <line x1="300" y1="10" x2="300" y2="220" stroke="#c2410c" stroke-dasharray="4 4"/>
+      <polyline fill="none" stroke="#2563eb" stroke-width="3" points="0,190 50,186 100,192 150,184 200,188 250,183 300,176 350,120 400,72 450,48 500,60 550,54 600,58"/>
+      <g fill="#6b7280" font-size="12"><text x="2" y="226">06:00</text><text x="285" y="226">10:00</text><text x="560" y="226">16:00</text></g>
+    </svg>
+  </section>
+  <section class="card owner" id="owner">
+    <h2>On call</h2>
+    <p>Jane Park · <span>jane.park@northwind.example</span></p>
+    <p>Phone 010-4821-7733</p>
+    <p>Payments key <code>sk_live_51NwXkPq7rT2mV9bYc4ZaLf0E</code></p>
+    <p class="muted">Escalate to #checkout-incidents after 15 minutes.</p>
+  </section>
+  <section class="card" id="errors" style="grid-column: 1 / -1">
+    <h2>Top errors</h2>
+    <table>
+      <tr><th>Error</th><th>Count</th><th>First seen</th><th>Status</th></tr>
+      <tr><td>PaymentIntent timeout (gateway 504)</td><td>1,284</td><td>10:02</td><td><span class="pill">Open</span></td></tr>
+      <tr><td>Address validation 422</td><td>311</td><td>10:05</td><td><span class="pill">Open</span></td></tr>
+      <tr><td>Coupon service unreachable</td><td>96</td><td>Yesterday</td><td><span class="pill ok">Resolved</span></td></tr>
+    </table>
+  </section>
+</main>
+</body>
+</html>

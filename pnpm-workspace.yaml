@@ -2,5 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
 allowBuilds:
-  esbuild: set this to true or false
-  spawn-sync: set this to true or false
+  # Sets up esbuild's binary for this platform; WXT and Vite build with it.
+  esbuild: true
+  # A fallback for very old Node versions; its install script isn't needed.
+  spawn-sync: false

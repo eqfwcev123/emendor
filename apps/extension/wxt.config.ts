@@ -27,7 +27,9 @@ export default defineConfig({
   }),
   manifest: {
     name: "Emendor",
-    description: "Frame the part an LLM should see.",
+    // Also the store summary (132 characters max); see docs/store/listing.md.
+    description:
+      "Capture any part of a web page as an image and clean text for your AI chat, with emails, phone numbers and API keys blacked out.",
     key: extensionKey,
     // Add "identity" back when sign-in returns (HOSTING_ENABLED in packages/shared):
     // lib/session.ts uses it for the sign-in window.
