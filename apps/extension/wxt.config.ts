@@ -25,12 +25,14 @@ export default defineConfig({
   vite: () => ({
     plugins: [tailwindcss()],
   }),
-  manifest: {
+  // `key` pins the extension ID for local `wxt` dev. The Chrome Web Store
+  // rejects any package whose manifest contains it, so production builds omit it.
+  manifest: ({ command }) => ({
     name: "Emendor",
     // Also the store summary (132 characters max); see docs/store/listing.md.
     description:
       "Capture any part of a web page as an image and clean text for your AI chat, with emails, phone numbers and API keys blacked out.",
-    key: extensionKey,
+    ...(command === "serve" ? { key: extensionKey } : {}),
     // Add "identity" back when sign-in returns (HOSTING_ENABLED in packages/shared):
     // lib/session.ts uses it for the sign-in window.
     permissions: ["activeTab", "scripting", "storage", "tabs"],
@@ -50,5 +52,5 @@ export default defineConfig({
       48: "/icon/48.png",
       128: "/icon/128.png",
     },
-  },
+  }),
 });

@@ -10,7 +10,7 @@ const UPDATED = "16 December 2026";
 
 // Where people send privacy questions and deletion requests. The Chrome Web
 // Store listing needs one; until it is set the page says how to reach us instead.
-const CONTACT_EMAIL = "";
+const CONTACT_EMAIL = "dohyeonee95@gmail.com";
 
 export default function PrivacyPage() {
   return (
