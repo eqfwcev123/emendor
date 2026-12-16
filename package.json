@@ -5,9 +5,14 @@
   "scripts": {
     "dev:web": "pnpm --filter web dev",
     "dev:extension": "pnpm --filter extension dev",
-    "test": "pnpm --filter @emendor/shared test",
+    "test": "pnpm --filter @emendor/shared test && pnpm --filter extension test && pnpm --filter web test",
     "build:web": "pnpm --filter web build",
     "build:extension": "pnpm --filter extension build",
-    "typecheck": "pnpm --filter web exec tsc --noEmit && pnpm --filter extension exec tsc --noEmit"
-  }
+    "typecheck": "pnpm --filter web exec tsc --noEmit && pnpm --filter extension exec tsc --noEmit",
+    "test:e2e": "pnpm build:extension && playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0"
+  },
+  "type": "module"
 }

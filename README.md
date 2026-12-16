@@ -72,8 +72,9 @@ Then open `chrome://extensions`, turn on Developer mode, choose Load unpacked, a
 ```powershell
 pnpm test
 pnpm typecheck
+pnpm test:e2e
 pnpm build:web
 pnpm --filter web start
 ```
 
-`pnpm test` checks capture slicing, plan limits, link expiry, the extension callback, and magic-link Markdown. `pnpm build:web` then `pnpm --filter web start` serves the production site on port 3001.
+`pnpm test` runs the unit tests: shared rules (slicing, limits, expiry, the extension callback), the extension's Gemini, upload and session code, and the web API routes against a stand-in database. `pnpm test:e2e` builds the extension and drives it in Playwright's Chromium on local fixture pages: region and scroll capture (also at 2x), crop, redact, undo, clipboard, the popup's Gemini key, and Read text against a mocked Gemini. Run `npx playwright install chromium` once first; set `HEADED=1` to watch. `pnpm build:web` then `pnpm --filter web start` serves the production site on port 3001.

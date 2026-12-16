@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture: dashboard</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: #fff; color: #111; }
+    #report { position: absolute; left: 40px; top: 40px; width: 560px; padding: 16px; border: 1px solid #ccc; }
+    #secret { font-weight: 700; }
+    table { border-collapse: collapse; }
+    td, th { border: 1px solid #999; padding: 4px 10px; }
+    canvas { display: block; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <section id="report">
+    <h1>Checkout error rate</h1>
+    <p>Sprint 42 shows a spike at ten o'clock.</p>
+    <p id="secret">Account token: SECRET-4242</p>
+    <table>
+      <tr><th>Hour</th><th>Errors</th></tr>
+      <tr><td>09:00</td><td>11</td></tr>
+      <tr><td>10:00</td><td>48</td></tr>
+    </table>
+    <canvas id="chart" width="300" height="80"></canvas>
+  </section>
+  <script>
+    const ctx = document.getElementById("chart").getContext("2d");
+    ctx.fillStyle = "#2a6"; ctx.fillRect(10, 40, 40, 40); ctx.fillRect(70, 10, 40, 70);
+  </script>
+</body>
+</html>
