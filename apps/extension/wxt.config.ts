@@ -29,7 +29,9 @@ export default defineConfig({
     name: "Emendor",
     description: "Frame the part an LLM should see.",
     key: extensionKey,
-    permissions: ["activeTab", "scripting", "storage", "identity", "tabs"],
+    // Add "identity" back when sign-in returns (HOSTING_ENABLED in packages/shared):
+    // lib/session.ts uses it for the sign-in window.
+    permissions: ["activeTab", "scripting", "storage", "tabs"],
     host_permissions: ["<all_urls>"],
     commands: {
       "toggle-overlay": {

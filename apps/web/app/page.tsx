@@ -1,4 +1,4 @@
-import { COPY } from "@emendor/shared";
+import { COPY, HOSTING_ENABLED } from "@emendor/shared";
 import { Brackets } from "@/components/brackets";
 
 const sample = `## Checkout error rate
@@ -18,9 +18,11 @@ export default function HomePage() {
         <a className="wordmark" href="/">
           Emendor
         </a>
-        <a className="text-link" href="/login">
-          Sign in
-        </a>
+        {HOSTING_ENABLED ? (
+          <a className="text-link" href="/login">
+            Sign in
+          </a>
+        ) : null}
       </header>
       <main className="page">
         <section className="hero">

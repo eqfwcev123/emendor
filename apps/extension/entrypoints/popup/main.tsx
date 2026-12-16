@@ -254,6 +254,9 @@ function Popup() {
 
       <footer className="foot">
         <span>{version ? `v${version} · ` : ""}No account needed</span>
+        <a href={`${appUrl()}/privacy`} target="_blank" rel="noreferrer">
+          Privacy
+        </a>
       </footer>
     </main>
   );
