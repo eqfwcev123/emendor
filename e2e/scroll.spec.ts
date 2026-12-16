@@ -13,6 +13,11 @@ test("scroll capture stitches the whole page in order without repeating the fixe
   await openFixture(page, "/long.html");
   const docHeight = await page.evaluate(() => document.documentElement.scrollHeight);
   expect(docHeight).toBe(2000);
+  // Where the email sits on the page, in document pixels (scale 1).
+  const mail = await page.locator("#mail").evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + window.scrollY + rect.height / 2 };
+  });
 
   await openOverlay(page);
   await page.keyboard.press("s");
@@ -30,6 +35,8 @@ test("scroll capture stitches the whole page in order without repeating the fixe
 
   const shell = editor(page);
   await expect(shell.getByRole("button", { name: /Copy for your LLM/ })).toBeVisible();
+  // The email on the third screen was hidden as that screen was captured.
+  await expect(shell.locator(".status")).toHaveText("Hid 1 item: 1 email · Undo shows them");
   const size = await canvasInfo(page);
   expect(size.width).toBe(1200);
   expect(size.height).toBe(2000);
@@ -55,6 +62,10 @@ test("scroll capture stitches the whole page in order without repeating the fixe
   await shell.getByRole("button", { name: "Show text" }).click();
   const payload = shell.locator(".payload");
   for (const part of ["Part 1", "Part 2", "Part 3", "Part 4"]) await expect(payload).toContainText(part);
+  await expect(payload).toContainText("Contact [email hidden] for access.");
+  await expect(payload).not.toContainText("ops@acme.example");
+  const mailPixel = await canvasPixel(page, mail.x / size.width, mail.y / size.height);
+  expect(Math.max(...mailPixel), "email is blacked out in the stitched image").toBeLessThan(40);
   await expect(payload).toContainText("2 image slices");
 
   // A tall capture is cut into 1600px slices; each can be copied on its own.

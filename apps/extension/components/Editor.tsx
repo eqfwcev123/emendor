@@ -5,6 +5,16 @@ import { copyImage, copyPayload, payloadMarkdown } from "../lib/clipboard";
 import { cropCanvas, sliceCanvas } from "../lib/capture";
 
 type Tool = "crop" | "redact" | null;
+
+/** What automatic redaction hid when the capture was taken, so Undo can bring it back. */
+export type AutoRedaction = {
+  /** The capture before anything was blacked out. */
+  original: HTMLCanvasElement;
+  /** The page text before matches were replaced. */
+  rawMarkdown: string;
+  /** For example "Hid 2 items: 1 email, 1 key". */
+  summary: string;
+};
 type ImageBox = { x: number; y: number; width: number; height: number };
 type Edge = "n" | "s" | "e" | "w" | "nw" | "ne" | "sw" | "se";
 
@@ -225,6 +235,7 @@ function CropFrame({
 export function Editor({
   canvas,
   markdown,
+  autoRedaction = null,
   plan,
   kind,
   signedIn,
@@ -234,6 +245,7 @@ export function Editor({
 }: {
   canvas: HTMLCanvasElement;
   markdown: string;
+  autoRedaction?: AutoRedaction | null;
   plan: Plan;
   kind: "region" | "scroll";
   signedIn: boolean;
@@ -265,10 +277,18 @@ export function Editor({
   // what was under the box, so once anything is redacted that text is dropped.
   const [redacted, setRedacted] = useState(false);
   const [hasGeminiKey, setHasGeminiKey] = useState(false);
-  const text = ocrText ?? (redacted ? "" : markdown);
+  // Every image made from the auto-redacted capture (by crop or redact) is
+  // tracked, so the editor always knows whether the hidden items are back.
+  const coveredRef = useRef(new WeakSet<HTMLCanvasElement>());
+  const startedRef = useRef(false);
+  if (!startedRef.current && autoRedaction) coveredRef.current.add(canvas);
+  const autoActive = autoRedaction !== null && coveredRef.current.has(canvas);
+  const pageText = autoRedaction && !autoActive ? autoRedaction.rawMarkdown : markdown;
+  const text = ocrText ?? (redacted ? "" : pageText);
   const sliceCount = sliceOffsets(canvas.height).length;
 
   function present(entry: HTMLCanvasElement, record = true) {
+    if (coveredRef.current.has(canvas)) coveredRef.current.add(entry);
     if (record) {
       historyRef.current = historyRef.current.slice(0, indexRef.current + 1);
       historyRef.current.push(entry);
@@ -303,10 +323,13 @@ export function Editor({
       return;
     }
     if (historyRef.current.length === 0 || historyRef.current[indexRef.current] !== canvas) {
-      historyRef.current = [canvas];
-      indexRef.current = 0;
+      // The first entry of an auto-redacted capture is the unredacted original,
+      // one Undo away.
+      historyRef.current = !startedRef.current && autoRedaction ? [autoRedaction.original, canvas] : [canvas];
+      indexRef.current = historyRef.current.length - 1;
       setHistoryTick((tick) => tick + 1);
     }
+    startedRef.current = true;
   }, [canvas]);
 
   useEffect(() => {
@@ -376,6 +399,7 @@ export function Editor({
       if (!context) return;
       context.fillStyle = "#141311";
       context.fillRect(rect.x, rect.y, rect.width, rect.height);
+      if (coveredRef.current.has(canvas)) coveredRef.current.add(next);
       setRedacted(true);
       historyLock.current = true;
       historyRef.current = historyRef.current.slice(0, indexRef.current + 1);
@@ -442,7 +466,7 @@ export function Editor({
     const response = await browser.runtime.sendMessage({
       type: "create-magic-link",
       sourceUrl: location.href,
-      domMarkdown: redacted ? "" : markdown,
+      domMarkdown: redacted ? "" : pageText,
       ocrMarkdown: ocrText ?? undefined,
       slices: images,
     });
@@ -599,6 +623,10 @@ export function Editor({
         : { tone: "", text: "Drag a handle to trim." };
     }
     if (tool === "redact") return { tone: "", text: "Drag over anything that should not leave your screen." };
+    if (autoRedaction) {
+      if (autoActive && !redacted && !ocrText) return { tone: "", text: `${autoRedaction.summary} · Undo shows them` };
+      if (!autoActive) return { tone: "error", text: "Automatic redaction is undone: hidden items are visible again." };
+    }
     if (redacted && !ocrText) {
       return { tone: "", text: "Redacted: page text is left out. Read text rebuilds it from the image." };
     }

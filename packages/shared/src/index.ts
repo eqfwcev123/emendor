@@ -240,3 +240,4 @@ export function renderCaptureHtml(input: {
 </body>
 </html>`;
 }
+export * from "./redact.ts";

@@ -107,3 +107,17 @@ a.button {
 .hint a {
   color: #e8a04a;
 }
+
+.toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.toggle input {
+  margin: 2px 0 0;
+  accent-color: #e8a04a;
+}

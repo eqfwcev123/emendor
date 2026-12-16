@@ -11,7 +11,14 @@ function tableToMarkdown(table: HTMLTableElement) {
   return lines.join("\n");
 }
 
-export function extractRegionMarkdown(rect: { left: number; top: number; right: number; bottom: number }) {
+/**
+ * Markdown for the text inside a viewport rectangle. With `within`, only text
+ * from that element and its children is used, as when an element was clicked.
+ */
+export function extractRegionMarkdown(
+  rect: { left: number; top: number; right: number; bottom: number },
+  within?: Element | null,
+) {
   const chunks: string[] = [];
   const seenTables = new Set<HTMLTableElement>();
   const seenBlocks = new Set<HTMLElement>();
@@ -24,9 +31,10 @@ export function extractRegionMarkdown(rect: { left: number; top: number; right: 
     if (box.width === 0 || box.height === 0) continue;
     const overlaps = box.left < rect.right && box.right > rect.left && box.top < rect.bottom && box.bottom > rect.top;
     if (!overlaps) continue;
+    if (within && !within.contains(el)) continue;
 
     const table = el.closest("table");
-    if (table instanceof HTMLTableElement) {
+    if (table instanceof HTMLTableElement && (!within || within.contains(table))) {
       if (!seenTables.has(table)) {
         seenTables.add(table);
         const markdown = tableToMarkdown(table);
@@ -53,7 +61,13 @@ export function extractRegionMarkdown(rect: { left: number; top: number; right: 
     else chunks.push(text);
   }
 
-  const markdown = chunks.join("\n\n").trim();
+  let markdown = chunks.join("\n\n").trim();
+  // A clicked element whose text sits in plain divs or spans has no block tags
+  // to read, so fall back to its visible text.
+  if (within && markdown.length < 20 && within instanceof HTMLElement) {
+    const plain = (within.innerText || "").replace(/\n{3,}/g, "\n\n").trim();
+    if (plain.length > markdown.length) markdown = plain;
+  }
   if (markdown.length < 20) {
     return markdown
       ? `${markdown}\n\nThis region has little readable text. The image slices carry it.`

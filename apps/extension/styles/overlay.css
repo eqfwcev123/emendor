@@ -512,3 +512,57 @@ button.crop-handle.w { top: calc(50% - 7px); left: -7px; }
 @media (prefers-reduced-motion: reduce) {
   .corner { animation: none; }
 }
+
+/* ---------- selection modes ---------- */
+
+.seg.modes button {
+  height: 34px;
+  padding: 0 10px;
+}
+
+.stage[data-mode="element"] {
+  cursor: pointer;
+}
+
+.hole.picked {
+  outline: 2px solid var(--amber);
+  outline-offset: -1px;
+  background: rgba(232, 160, 74, 0.08);
+}
+
+.lasso {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lasso path {
+  fill: rgba(232, 160, 74, 0.14);
+  stroke: var(--amber);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.label-short {
+  display: none;
+}
+
+/* Narrow windows: the mode buttons stay whole; the hint and long labels give way. */
+@media (max-width: 1100px) {
+  .toolbar .status:not(.error) {
+    display: none;
+  }
+  .toolbar .label-long {
+    display: none;
+  }
+  .toolbar .label-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 640px) {
+  .seg.modes .kbd {
+    display: none;
+  }
+}

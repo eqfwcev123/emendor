@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { browser } from "wxt/browser";
 import { getGeminiKey, setGeminiKey } from "../../lib/gemini";
 import { appUrl } from "../../lib/session";
+import { getAutoRedact, setAutoRedact } from "../../lib/settings";
 import "./style.css";
 
 function Popup() {
@@ -15,6 +16,7 @@ function Popup() {
   const [hasKey, setHasKey] = useState(false);
   const [keyDraft, setKeyDraft] = useState("");
   const [keyNote, setKeyNote] = useState("");
+  const [autoRedact, setAutoRedactState] = useState(true);
 
   async function refresh() {
     try {
@@ -31,6 +33,9 @@ function Popup() {
   }
 
   useEffect(() => {
+    void getAutoRedact()
+      .then(setAutoRedactState)
+      .catch(() => setAutoRedactState(true));
     void getGeminiKey()
       .then((key) => setHasKey(Boolean(key)))
       .catch(() => setHasKey(false));
@@ -141,6 +146,20 @@ function Popup() {
           </button>
         ) : null}
       </p>
+      <label className="toggle">
+        <input
+          type="checkbox"
+          checked={autoRedact}
+          onChange={(event) => {
+            const on = event.target.checked;
+            setAutoRedactState(on);
+            void setAutoRedact(on);
+          }}
+        />
+        <span>
+          Hide emails, phone numbers, card numbers and keys automatically
+        </span>
+      </label>
       <section className="gemini">
         <h2>Read text with Gemini</h2>
         {hasKey ? (

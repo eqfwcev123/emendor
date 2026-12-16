@@ -1,3 +1,4 @@
+import type { SelectMode } from "../../lib/settings";
 /**
  * Development harness for the overlay UI.
  *
@@ -103,6 +104,7 @@ function makeCapture(width: number, height: number) {
 
 function Harness() {
   const [view, setView] = useState<"editor" | "snip" | "scroll">("editor");
+  const [mode, setMode] = useState<SelectMode>("box");
   const [plan, setPlan] = useState<Plan>("free");
   const [kind, setKind] = useState<"region" | "scroll">("scroll");
   const [signedIn, setSignedIn] = useState(false);
@@ -207,7 +209,10 @@ function Harness() {
               : null
           }
           error=""
+          mode={mode}
+          onMode={setMode}
           onRegion={() => setView("editor")}
+          onElement={() => setView("editor")}
           onScroll={() => setView("scroll")}
           onScrollDown={() => setCount((value) => Math.min(limit, value + 1))}
           onScrollDone={() => setView("editor")}

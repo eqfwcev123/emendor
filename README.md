@@ -59,6 +59,15 @@ pnpm dev:extension
 
 WXT opens Chrome with the extension loaded. On any page, press `Ctrl+Shift+X` (`Command+Shift+X` on a Mac).
 
+In the capture toolbar, choose how to select:
+
+- **Box** (`B`): drag a rectangle.
+- **Circle** (`C`): draw a loop around what matters.
+- **Element** (`E`): click a part of the page. `↑` widens to the surrounding element, `↓` narrows back.
+
+Emails, phone numbers, card numbers and API keys in the captured page text are blacked out in the image and
+replaced in the Markdown. Undo shows them again. Turn this off in the extension popup.
+
 To load a built extension yourself:
 
 ```powershell

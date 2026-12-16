@@ -7,6 +7,6 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test src/capture.test.ts"
+    "test": "node --experimental-strip-types --test src/*.test.ts"
   }
 }

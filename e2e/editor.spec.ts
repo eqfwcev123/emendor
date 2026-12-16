@@ -17,7 +17,9 @@ test("copy puts the image and the Markdown on the clipboard together", async ({ 
   expect(clip.types).toEqual(expect.arrayContaining(["text/plain", "image/png"]));
   expect(clip.imageBytes).toBeGreaterThan(1000);
   expect(clip.text).toContain("# Checkout error rate");
-  expect(clip.text).toContain("SECRET-4242");
+  // The token value is hidden automatically; the rest of the text stays.
+  expect(clip.text).not.toContain("SECRET-4242");
+  expect(clip.text).toContain("Account token: [secret hidden]");
   expect(clip.text).toContain("1 image slice is on the clipboard");
 });
 
@@ -65,7 +67,8 @@ test("crop trims the image; undo and redo step through history", async ({ contex
   expect(await canvasInfo(page)).toEqual({ width: 610, height: 390 });
   await page.keyboard.press("Control+Shift+Z");
   expect(await canvasInfo(page)).toEqual(cropped);
-  await expect(shell.locator(".status")).toContainText("2 of 2 in history");
+  // Cropping keeps the automatic redaction in force.
+  await expect(shell.locator(".status")).toHaveText("Hid 1 item: 1 secret · Undo shows them");
 });
 
 test("Escape closes the editor and removes the overlay", async ({ context }) => {

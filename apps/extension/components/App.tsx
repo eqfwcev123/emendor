@@ -1,4 +1,11 @@
-import { scrollFrameLimit, shouldWatermark, type Plan } from "@emendor/shared";
+import {
+  describeRedactions,
+  redactText,
+  scrollFrameLimit,
+  shouldWatermark,
+  type Plan,
+  type RedactionCounts,
+} from "@emendor/shared";
 import { useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import {
@@ -18,8 +25,10 @@ import {
   type CssRect,
   type Scroller,
 } from "../lib/capture";
+import { copyCanvas, findSensitiveBoxes, paintBoxes } from "../lib/auto-redact";
 import { extractRegionMarkdown } from "../lib/dom-extract";
-import { Editor } from "./Editor";
+import { getAutoRedact, getSelectMode, setSelectMode, type SelectMode } from "../lib/settings";
+import { Editor, type AutoRedaction } from "./Editor";
 import { SnipOverlay } from "./SnipOverlay";
 
 type ScrollRun = {
@@ -28,6 +37,9 @@ type ScrollRun = {
   releaseScroll: () => void;
   restoreFixed: () => void;
   frames: Array<HTMLImageElement | HTMLCanvasElement>;
+  /** The same frames with sensitive text blacked out (same object when none was found). */
+  redactedFrames: Array<HTMLImageElement | HTMLCanvasElement>;
+  frameCounts: RedactionCounts[];
   takes: number[];
   frameCss: number[];
   texts: string[];
@@ -38,7 +50,33 @@ type ScrollRun = {
 type Phase =
   | { name: "region" }
   | { name: "scroll"; count: number; limit: number; busy: boolean; atEnd: boolean; note: string }
-  | { name: "edit"; canvas: HTMLCanvasElement; markdown: string; kind: "region" | "scroll" };
+  | {
+      name: "edit";
+      canvas: HTMLCanvasElement;
+      markdown: string;
+      kind: "region" | "scroll";
+      autoRedaction: AutoRedaction | null;
+    };
+
+/** Per kind, the larger of the two counts: the image and the text see the same items. */
+function maxCounts(...all: RedactionCounts[]): RedactionCounts {
+  const out: RedactionCounts = {};
+  for (const counts of all) {
+    for (const [kind, value] of Object.entries(counts) as [keyof RedactionCounts, number][]) {
+      out[kind] = Math.max(out[kind] ?? 0, value);
+    }
+  }
+  return out;
+}
+
+function clipToViewport(rect: DOMRect): CssRect | null {
+  const left = Math.max(0, rect.left);
+  const top = Math.max(0, rect.top);
+  const right = Math.min(window.innerWidth, rect.right);
+  const bottom = Math.min(window.innerHeight, rect.bottom);
+  if (right - left < 4 || bottom - top < 4) return null;
+  return { left, top, width: right - left, height: bottom - top };
+}
 
 async function requestCapture() {
   const response = await browser.runtime.sendMessage({ type: "capture-viewport" });
@@ -68,8 +106,27 @@ export function App({ onClose }: { onClose: () => void }) {
   const [signedIn, setSignedIn] = useState(false);
   const [phase, setPhase] = useState<Phase>({ name: "region" });
   const [error, setError] = useState("");
+  const [autoRedact, setAutoRedact] = useState(true);
+  const [mode, setMode] = useState<SelectMode>("box");
+  const modeChosenRef = useRef(false);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
+
+  useEffect(() => {
+    void getAutoRedact().then(setAutoRedact).catch(() => setAutoRedact(true));
+    // The saved mode loads asynchronously; a choice made before it arrives wins.
+    void getSelectMode()
+      .then((saved) => {
+        if (!modeChosenRef.current) setMode(saved);
+      })
+      .catch(() => {});
+  }, []);
+
+  function changeMode(next: SelectMode) {
+    modeChosenRef.current = true;
+    setMode(next);
+    void setSelectMode(next).catch(() => {});
+  }
 
   useEffect(() => {
     void browser.runtime.sendMessage({ type: "session-state" }).then((response) => {
@@ -99,25 +156,51 @@ export function App({ onClose }: { onClose: () => void }) {
     return withOverlayHidden(node, requestCapture);
   }
 
-  async function onRegion(rect: CssRect) {
+  async function onRegion(rect: CssRect, within?: Element | null) {
     setError("");
     try {
+      // Found before the shot, while the page is laid out exactly as captured.
+      const found = autoRedact ? findSensitiveBoxes(rect, hostElement()) : null;
       const image = await loadImage(await captureShot());
-      let canvas = cropToViewport(image, rect, {
+      const raw = cropToViewport(image, rect, {
         width: window.innerWidth,
         height: window.innerHeight,
       });
-      canvas = fitCanvas(canvas);
-      const markdown = extractRegionMarkdown({
-        left: rect.left,
-        top: rect.top,
-        right: rect.left + rect.width,
-        bottom: rect.top + rect.height,
-      });
-      setPhase({ name: "edit", canvas, markdown, kind: "region" });
+      const rawMarkdown = extractRegionMarkdown(
+        {
+          left: rect.left,
+          top: rect.top,
+          right: rect.left + rect.width,
+          bottom: rect.top + rect.height,
+        },
+        within,
+      );
+
+      let canvas = raw;
+      let markdown = rawMarkdown;
+      let autoRedaction: AutoRedaction | null = null;
+      if (found) {
+        const text = redactText(rawMarkdown);
+        const summary = describeRedactions(maxCounts(found.counts, text.counts));
+        if (summary) {
+          canvas = paintBoxes(copyCanvas(raw), found.boxes, rect);
+          markdown = text.text;
+          autoRedaction = { original: fitCanvas(raw), rawMarkdown, summary };
+        }
+      }
+      setPhase({ name: "edit", canvas: fitCanvas(canvas), markdown, kind: "region", autoRedaction });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not capture this region.");
     }
+  }
+
+  function onElement(element: Element) {
+    const rect = clipToViewport(element.getBoundingClientRect());
+    if (!rect) {
+      setError("That element is not on screen.");
+      return;
+    }
+    void onRegion(rect, element);
   }
 
   function hostElement() {
@@ -140,12 +223,14 @@ export function App({ onClose }: { onClose: () => void }) {
       ? suppressFixed(host, scroller.kind === "element" ? scroller.element : undefined)
       : () => {};
     try {
+      // After fixed headers are hidden, so text under them is not counted.
+      const found = autoRedact ? findSensitiveBoxes(box, host) : null;
       const image = await loadImage(await captureShot());
-      const frame =
-        scroller.kind === "window"
-          ? image
-          : cropToViewport(image, box, { width: window.innerWidth, height: window.innerHeight });
-      return { frame, text, height: box.height };
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      const frame = scroller.kind === "window" ? image : cropToViewport(image, box, viewport);
+      const redactedFrame =
+        found && found.boxes.length > 0 ? paintBoxes(cropToViewport(image, box, viewport), found.boxes, box) : frame;
+      return { frame, redactedFrame, counts: found?.counts ?? {}, text, height: box.height };
     } finally {
       restoreFixed();
     }
@@ -206,6 +291,8 @@ export function App({ onClose }: { onClose: () => void }) {
         releaseScroll,
         restoreFixed: () => {},
         frames: [shot.frame],
+        redactedFrames: [shot.redactedFrame],
+        frameCounts: [shot.counts],
         takes: [shot.height],
         frameCss: [shot.height],
         texts: [shot.text],
@@ -255,6 +342,8 @@ export function App({ onClose }: { onClose: () => void }) {
       const atBottom = goal >= scrollerMax(run.scroller) - 2;
       const overlap = Math.max(0, Math.round(shot.height - (goal - before)));
       run.frames.push(shot.frame);
+      run.redactedFrames.push(shot.redactedFrame);
+      run.frameCounts.push(shot.counts);
       run.frameCss.push(shot.height);
       run.takes.push(atBottom && overlap > 2 ? overlap : shot.height);
       run.texts.push(shot.text);
@@ -273,17 +362,30 @@ export function App({ onClose }: { onClose: () => void }) {
     if (!run || busyRef.current || run.count < 1) return;
     busyRef.current = true;
     try {
-      let canvas = stitchFrames(run.frames, run.takes, run.frameCss);
-      canvas = fitCanvas(canvas);
-      if (shouldWatermark(plan, "scroll")) burnWatermark(canvas);
-      const markdown = [...new Set(run.texts.map((text) => text.trim()).filter(Boolean))].join("\n\n");
+      const stitch = (frames: ScrollRun["frames"]) => {
+        const canvas = fitCanvas(stitchFrames(frames, run.takes, run.frameCss));
+        if (shouldWatermark(plan, "scroll")) burnWatermark(canvas);
+        return canvas;
+      };
+      const joined = [...new Set(run.texts.map((text) => text.trim()).filter(Boolean))].join("\n\n");
+      const rawMarkdown = joined || "This region has no readable text. The image slices carry it.";
+      const raw = stitch(run.frames);
+
+      let canvas = raw;
+      let markdown = rawMarkdown;
+      let autoRedaction: AutoRedaction | null = null;
+      if (autoRedact) {
+        const text = redactText(rawMarkdown);
+        const summary = describeRedactions(maxCounts(text.counts, ...run.frameCounts));
+        if (summary) {
+          const boxed = run.redactedFrames.some((frame, index) => frame !== run.frames[index]);
+          canvas = boxed ? stitch(run.redactedFrames) : copyCanvas(raw);
+          markdown = text.text;
+          autoRedaction = { original: raw, rawMarkdown, summary };
+        }
+      }
       await releaseRun();
-      setPhase({
-        name: "edit",
-        canvas,
-        markdown: markdown || "This region has no readable text. The image slices carry it.",
-        kind: "scroll",
-      });
+      setPhase({ name: "edit", canvas, markdown, kind: "scroll", autoRedaction });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not assemble the scroll.");
     } finally {
@@ -314,6 +416,7 @@ export function App({ onClose }: { onClose: () => void }) {
         <Editor
           canvas={phase.canvas}
           markdown={phase.markdown}
+          autoRedaction={phase.autoRedaction}
           plan={plan}
           kind={phase.kind}
           signedIn={signedIn}
@@ -328,7 +431,10 @@ export function App({ onClose }: { onClose: () => void }) {
         <SnipOverlay
           recording={phase.name === "scroll" ? phase : null}
           error={error}
-          onRegion={onRegion}
+          mode={mode}
+          onMode={changeMode}
+          onRegion={(rect) => void onRegion(rect)}
+          onElement={onElement}
           onScroll={() => void onScroll()}
           onScrollDown={() => void onScrollDown()}
           onScrollDone={() => void onScrollDone()}

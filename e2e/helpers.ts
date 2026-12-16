@@ -14,7 +14,7 @@ export async function openOverlay(page: Page) {
   // Retry: the content script may still be booting on the first press.
   await expect(async () => {
     await page.keyboard.press("Control+Shift+X");
-    await expect(page.getByText("Drag to frame a region")).toBeVisible({ timeout: 1500 });
+    await expect(page.getByRole("group", { name: "Selection mode" })).toBeVisible({ timeout: 1500 });
   }).toPass({ timeout: 10_000 });
 }
 
