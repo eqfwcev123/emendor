@@ -61,3 +61,27 @@ export async function readClipboard(page: Page) {
     return out;
   });
 }
+
+/** The editor's main copy button, whose label changes as it steps through image then text. */
+export function copyButton(page: Page) {
+  return editor(page).locator("button.copy");
+}
+
+/** Presses copy until the text is on the clipboard; returns each write in order. */
+export async function copyAll(page: Page) {
+  const writes: Awaited<ReturnType<typeof readClipboard>>[] = [];
+  for (let press = 0; press < 12; press += 1) {
+    await page.evaluate(() => navigator.clipboard.writeText(""));
+    const label = (await copyButton(page).innerText()).trim();
+    await copyButton(page).click();
+    await expect.poll(async () => {
+      const clip = await readClipboard(page);
+      return clip.imageBytes > 0 || clip.text !== "";
+    }).toBe(true);
+    writes.push(await readClipboard(page));
+    if (label.startsWith("Copy text")) break;
+  }
+  const images = writes.filter((write) => write.imageBytes > 0);
+  const text = writes[writes.length - 1]!.text;
+  return { writes, images, text };
+}

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { canvasPixel, dragRegion, editor, openFixture, openOverlay, readClipboard } from "./helpers";
+import { canvasPixel, copyAll, dragRegion, editor, openFixture, openOverlay } from "./helpers";
 
 const REGION = { from: { x: 20, y: 10 }, to: { x: 780, y: 560 } };
 
@@ -18,11 +18,7 @@ async function isBlack(page: Page, at: readonly [number, number]) {
 }
 
 async function copyText(page: Page) {
-  // Empty the clipboard first, so a stale "Copied." cannot pass for this copy.
-  await page.evaluate(() => navigator.clipboard.writeText(""));
-  await editor(page).getByRole("button", { name: /Copy for your LLM/ }).click();
-  await expect.poll(async () => (await readClipboard(page)).text).not.toBe("");
-  return (await readClipboard(page)).text;
+  return (await copyAll(page)).text;
 }
 
 test("sensitive values are blacked out and replaced in the text; ordinary values stay", async ({ context }) => {

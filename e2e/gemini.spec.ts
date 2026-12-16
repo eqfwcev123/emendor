@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { dragRegion, editor, openFixture, openOverlay, readClipboard } from "./helpers";
+import { dragRegion, editor, openFixture, openOverlay, copyAll } from "./helpers";
 
 const GEMINI = "https://generativelanguage.googleapis.com/**";
 const KEY = "test-gemini-key-not-real";
@@ -52,7 +52,7 @@ test("Read text sends the image to Gemini with the user's key and uses the resul
   const box = (await shell.locator(".canvas-slot canvas").boundingBox())!;
   await dragRegion(page, { x: box.x + 10, y: box.y + 100 }, { x: box.x + 300, y: box.y + 140 });
   await shell.getByRole("button", { name: "Read text" }).click();
-  await expect(shell.locator(".status")).toHaveText("Read with Gemini. Copy and Magic link now use this text.");
+  await expect(shell.locator(".status")).toHaveText("Read with Gemini. Copy now uses this text.");
   await expect(shell.getByRole("button", { name: "Text read" })).toBeVisible();
 
   expect(calls).toHaveLength(1);
@@ -63,9 +63,7 @@ test("Read text sends the image to Gemini with the user's key and uses the resul
     hasImage: true,
   });
 
-  await shell.getByRole("button", { name: /Copy for your LLM/ }).click();
-  await expect(shell.locator(".status")).toHaveText("Copied.");
-  const clip = await readClipboard(page);
+  const clip = await copyAll(page);
   expect(clip.text).toContain("## Read by Gemini");
   expect(clip.text).not.toContain("SECRET-4242");
 

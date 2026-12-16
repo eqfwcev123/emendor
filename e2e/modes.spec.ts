@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { canvasInfo, editor, openFixture, openOverlay, readClipboard } from "./helpers";
+import { canvasInfo, copyAll, editor, openFixture, openOverlay } from "./helpers";
 
 test("Circle mode captures the box around the drawn loop", async ({ context }) => {
   const page = await context.newPage();
@@ -21,7 +21,7 @@ test("Circle mode captures the box around the drawn loop", async ({ context }) =
   await expect(page.locator("emendor-ui svg.lasso path")).toHaveCount(1);
   await page.mouse.up();
 
-  await expect(editor(page).getByRole("button", { name: /Copy for your LLM/ })).toBeVisible();
+  await expect(editor(page).locator("button.copy")).toBeVisible();
   // Bounding box 400 × 160 plus 10px padding on each side.
   const size = await canvasInfo(page);
   expect(Math.abs(size.width - 420)).toBeLessThanOrEqual(2);
@@ -51,15 +51,13 @@ test("Element mode highlights, widens with ↑, narrows with ↓, and captures o
 
   await page.keyboard.press("Enter");
   const shell = editor(page);
-  await expect(shell.getByRole("button", { name: /Copy for your LLM/ })).toBeVisible();
+  await expect(shell.locator("button.copy")).toBeVisible();
   const table = (await page.locator("#invoices").boundingBox())!;
   const size = await canvasInfo(page);
   expect(Math.abs(size.width - Math.round(table.width))).toBeLessThanOrEqual(2);
   expect(Math.abs(size.height - Math.round(table.height))).toBeLessThanOrEqual(2);
 
-  await shell.getByRole("button", { name: /Copy for your LLM/ }).click();
-  await expect(shell.locator(".status")).toHaveText("Copied.");
-  const text = (await readClipboard(page)).text;
+  const { text } = await copyAll(page);
   expect(text).toContain("| INV-2026-0042 | ₩129,000 |");
   // Only the table: nothing from the cards around it.
   expect(text).not.toContain("Billing");
@@ -79,9 +77,7 @@ test("Element mode clicks capture plain div text, and the mode is remembered", a
   await page.mouse.up();
 
   const shell = editor(page);
-  await shell.getByRole("button", { name: /Copy for your LLM/ }).click();
-  await expect(shell.locator(".status")).toHaveText("Copied.");
-  expect((await readClipboard(page)).text).toContain("Plain div text that has no block tags at all");
+  expect((await copyAll(page)).text).toContain("Plain div text that has no block tags at all");
 
   await page.keyboard.press("Escape");
   await expect(page.locator("emendor-ui .shell")).toHaveCount(0);

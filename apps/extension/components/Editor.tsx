@@ -1,7 +1,7 @@
-import { BILLING_ENABLED, FREE_SCROLL_FRAMES, PRO_SCROLL_FRAMES, sliceOffsets, type Plan } from "@emendor/shared";
+import { BILLING_ENABLED, HOSTING_ENABLED, FREE_SCROLL_FRAMES, PRO_SCROLL_FRAMES, sliceOffsets, type Plan } from "@emendor/shared";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
-import { copyImage, copyPayload, payloadMarkdown } from "../lib/clipboard";
+import { copyImage, copyLabel, copyStatus, copyText, payloadMarkdown } from "../lib/clipboard";
 import { cropCanvas, sliceCanvas } from "../lib/capture";
 
 type Tool = "crop" | "redact" | null;
@@ -269,6 +269,8 @@ export function Editor({
   const [slices, setSlices] = useState<HTMLCanvasElement[] | null>(null);
   const [payload, setPayload] = useState("");
   const [copiedSlice, setCopiedSlice] = useState(-1);
+  // Which clipboard write the copy button does next: each slice, then the text.
+  const [copyStep, setCopyStep] = useState(0);
   const [showText, setShowText] = useState(false);
   // Text Gemini read from the current image. It is dropped whenever the image
   // changes, because it would describe pixels that are no longer there.
@@ -285,6 +287,9 @@ export function Editor({
   const autoActive = autoRedaction !== null && coveredRef.current.has(canvas);
   const pageText = autoRedaction && !autoActive ? autoRedaction.rawMarkdown : markdown;
   const text = ocrText ?? (redacted ? "" : pageText);
+  useEffect(() => {
+    setCopyStep(0);
+  }, [canvas, text]);
   const sliceCount = sliceOffsets(canvas.height).length;
 
   function present(entry: HTMLCanvasElement, record = true) {
@@ -426,14 +431,23 @@ export function Editor({
   async function copy() {
     setError("");
     setLink("");
-    const images = sliceCanvas(canvas);
-    const payloadText = payloadMarkdown(text, images.length, location.href);
+    // A new sequence starts from the current image and text.
+    const fresh = copyStep === 0 || !slices || !payload;
+    const images = fresh ? sliceCanvas(canvas) : slices;
+    const payloadText = fresh ? payloadMarkdown(text, images.length, location.href) : payload;
+    const step = fresh ? 0 : copyStep;
     try {
-      const result = await copyPayload(payloadText, images[0] ?? null);
-      setStatus(result);
+      if (step < images.length) {
+        await copyImage(images[step]!);
+        setCopiedSlice(step);
+      } else {
+        await copyText(payloadText);
+        setCopiedSlice(-1);
+      }
+      setStatus(copyStatus(step, images.length, COPY_KEY));
       setSlices(images);
       setPayload(payloadText);
-      setCopiedSlice(0);
+      setCopyStep(step >= images.length ? 0 : step + 1);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not copy.");
     }
@@ -510,7 +524,7 @@ export function Editor({
     setOcrText(response.markdown);
     setPayload("");
     setSlices(null);
-    setStatus("Read with Gemini. Copy and Magic link now use this text.");
+    setStatus(HOSTING_ENABLED ? "Read with Gemini. Copy and Magic link now use this text." : "Read with Gemini. Copy now uses this text.");
   }
 
   async function signIn() {
@@ -756,16 +770,24 @@ export function Editor({
                 >
                   {ocrText !== null ? "Text read" : "Read text"}
                 </button>
+                {HOSTING_ENABLED ? (
+                  <button
+                    type="button"
+                    className="btn ghost"
+                    disabled={busy}
+                    onClick={signedIn ? () => void host() : () => void signIn()}
+                  >
+                    {signedIn ? "Magic link" : "Sign in to host"}
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  className="btn ghost"
+                  className="btn primary copy"
                   disabled={busy}
-                  onClick={signedIn ? () => void host() : () => void signIn()}
+                  data-step={copyStep}
+                  onClick={() => void copy()}
                 >
-                  {signedIn ? "Magic link" : "Sign in to host"}
-                </button>
-                <button type="button" className="btn primary" disabled={busy} onClick={() => void copy()}>
-                  Copy for your LLM
+                  {copyLabel(copyStep, slices?.length ?? sliceCount)}
                   <span className="kbd">{COPY_KEY}</span>
                 </button>
               </>

@@ -34,7 +34,7 @@ test("scroll capture stitches the whole page in order without repeating the fixe
   await toolbar.getByRole("button", { name: /Stitch 3 screens/ }).click();
 
   const shell = editor(page);
-  await expect(shell.getByRole("button", { name: /Copy for your LLM/ })).toBeVisible();
+  await expect(shell.locator("button.copy")).toBeVisible();
   // The email on the third screen was hidden as that screen was captured.
   await expect(shell.locator(".status")).toHaveText("Hid 1 item: 1 email · Undo shows them");
   const size = await canvasInfo(page);
@@ -58,7 +58,7 @@ test("scroll capture stitches the whole page in order without repeating the fixe
   expect(near(corner, BLUE) || Math.min(...corner) > 100).toBe(true);
 
   // Text from every screen is kept, once each.
-  await shell.getByRole("button", { name: /Copy for your LLM/ }).click();
+  await shell.locator("button.copy").click();
   await shell.getByRole("button", { name: "Show text" }).click();
   const payload = shell.locator(".payload");
   for (const part of ["Part 1", "Part 2", "Part 3", "Part 4"]) await expect(payload).toContainText(part);
@@ -66,7 +66,7 @@ test("scroll capture stitches the whole page in order without repeating the fixe
   await expect(payload).not.toContainText("ops@acme.example");
   const mailPixel = await canvasPixel(page, mail.x / size.width, mail.y / size.height);
   expect(Math.max(...mailPixel), "email is blacked out in the stitched image").toBeLessThan(40);
-  await expect(payload).toContainText("2 image slices");
+  await expect(payload).toContainText("This text goes with 2 image slices, in order.");
 
   // A tall capture is cut into 1600px slices; each can be copied on its own.
   const strip = shell.locator(".slice-strip");

@@ -1,0 +1,12 @@
+<!doctype html><html><body>
+<div id="box" contenteditable="true" style="width:400px;height:200px;border:1px solid #999"></div>
+<pre id="log"></pre>
+<script>
+document.getElementById("box").addEventListener("paste", (event) => {
+  const data = event.clipboardData;
+  const files = [...data.files].map((file) => `${file.type}:${file.size}`);
+  document.getElementById("log").textContent = JSON.stringify({ types: [...data.types], files, text: data.getData("text/plain").slice(0, 40) });
+  event.preventDefault();
+});
+</script>
+</body></html>

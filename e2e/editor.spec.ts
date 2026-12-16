@@ -1,26 +1,54 @@
 import { expect, test } from "./fixtures";
-import { canvasInfo, canvasPixel, dragRegion, editor, openFixture, openOverlay, readClipboard } from "./helpers";
+import { canvasInfo, canvasPixel, copyAll, copyButton, dragRegion, editor, openFixture, openOverlay, readClipboard } from "./helpers";
 
 test.beforeEach(async ({ context }) => {
   const page = context.pages()[0] ?? (await context.newPage());
   await openFixture(page);
   await openOverlay(page);
   await dragRegion(page, { x: 30, y: 30 }, { x: 640, y: 420 });
-  await expect(editor(page).getByRole("button", { name: /Copy for your LLM/ })).toBeVisible();
+  await expect(editor(page).locator("button.copy")).toBeVisible();
 });
 
-test("copy puts the image and the Markdown on the clipboard together", async ({ context }) => {
+test("copy puts the image on the clipboard alone, then the Markdown on the next press", async ({ context }) => {
   const page = context.pages()[0]!;
+  const status = editor(page).locator(".status");
+  await expect(copyButton(page)).toContainText("Copy image");
+
+  // Chat apps paste the text whenever there is any, so the image goes alone.
   await page.keyboard.press("Control+C");
-  await expect(editor(page).locator(".status")).toHaveText("Copied.");
+  await expect(status).toContainText("Image copied. Paste it into your chat, then press");
+  const image = await readClipboard(page);
+  expect(image.types).toEqual(["image/png"]);
+  expect(image.imageBytes).toBeGreaterThan(1000);
+  await expect(copyButton(page)).toContainText("Copy text");
+
+  await page.keyboard.press("Control+C");
+  await expect(status).toHaveText("Text copied. Paste it with the image and send.");
   const clip = await readClipboard(page);
-  expect(clip.types).toEqual(expect.arrayContaining(["text/plain", "image/png"]));
-  expect(clip.imageBytes).toBeGreaterThan(1000);
+  expect(clip.types).toEqual(["text/plain"]);
   expect(clip.text).toContain("# Checkout error rate");
   // The token value is hidden automatically; the rest of the text stays.
   expect(clip.text).not.toContain("SECRET-4242");
   expect(clip.text).toContain("Account token: [secret hidden]");
-  expect(clip.text).toContain("1 image slice is on the clipboard");
+
+  // The sequence starts over.
+  await expect(copyButton(page)).toContainText("Copy image");
+});
+
+test("changing the image restarts the copy sequence", async ({ context }) => {
+  const page = context.pages()[0]!;
+  await copyButton(page).click();
+  await expect(copyButton(page)).toContainText("Copy text");
+  await editor(page).getByRole("button", { name: /^Redact/ }).click();
+  const box = (await editor(page).locator(".canvas-slot canvas").boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 80, box.y + 60);
+  await page.mouse.up();
+  await expect(copyButton(page)).toContainText("Copy image");
+  const { images, text } = await copyAll(page);
+  expect(images).toHaveLength(1);
+  expect(text).toContain("Source:");
 });
 
 test("the capture holds the page, not the overlay", async ({ context }) => {
@@ -43,12 +71,10 @@ test("redact blacks out pixels and drops the page text that was under them", asy
   const [r, g, b] = await canvasPixel(page, 0.3, 0.3);
   expect(Math.max(r!, g!, b!)).toBeLessThan(40);
 
-  await shell.getByRole("button", { name: /Copy for your LLM/ }).click();
-  await expect(shell.locator(".status")).toHaveText("Copied.");
-  const clip = await readClipboard(page);
-  expect(clip.text).not.toContain("SECRET-4242");
-  expect(clip.text).not.toContain("Checkout error rate");
-  expect(clip.types).toContain("image/png");
+  const { images, text } = await copyAll(page);
+  expect(images).toHaveLength(1);
+  expect(text).not.toContain("SECRET-4242");
+  expect(text).not.toContain("Checkout error rate");
 });
 
 test("crop trims the image; undo and redo step through history", async ({ context }) => {

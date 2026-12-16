@@ -362,6 +362,9 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  /* A scrollbar that comes and goes changes the image width, which changes its
+     height, which brings the scrollbar back: the image shakes. Keep its room. */
+  scrollbar-gutter: stable;
   background: var(--ink);
 }
 
@@ -442,6 +445,8 @@
 
 .canvas-slot {
   position: relative;
+  /* Room for the crop handles, which sit half outside the image. */
+  margin: 10px;
   background: var(--ink);
 }
 

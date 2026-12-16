@@ -8,7 +8,7 @@ test("on a 2x screen a region keeps full resolution and frames the same area", a
   await openFixture(page);
   await openOverlay(page);
   await dragRegion(page, { x: 30, y: 30 }, { x: 640, y: 420 });
-  await expect(editor(page).getByRole("button", { name: /Copy for your LLM/ })).toBeVisible();
+  await expect(editor(page).locator("button.copy")).toBeVisible();
   // 610 × 390 CSS px at 2x, still under the 1600px width cap.
   expect(await canvasInfo(page)).toEqual({ width: 1220, height: 780 });
   // The report box border sits at CSS (40, 40) on the page, so 10px into the crop.
@@ -26,7 +26,7 @@ test("on a 2x screen a scroll capture is scaled to the 1600px cap with bands in 
   await toolbar.getByRole("button", { name: /Add next screen/ }).click();
   await expect(toolbar).toContainText("End of the page.");
   await toolbar.getByRole("button", { name: /Stitch 3 screens/ }).click();
-  await expect(editor(page).getByRole("button", { name: /Copy for your LLM/ })).toBeVisible();
+  await expect(editor(page).locator("button.copy")).toBeVisible();
 
   const size = await canvasInfo(page);
   expect(size.width).toBe(1600);

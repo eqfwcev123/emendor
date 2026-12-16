@@ -1,4 +1,4 @@
-import { BILLING_ENABLED, COPY, type Plan } from "@emendor/shared";
+import { BILLING_ENABLED, HOSTING_ENABLED, COPY, type Plan } from "@emendor/shared";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { browser } from "wxt/browser";
@@ -112,8 +112,8 @@ function Popup() {
   return (
     <main>
       <h1>Emendor</h1>
-      <p className="readout">{plan === "pro" ? "Pro" : "Free"}</p>
-      {email ? <p className="readout">{email}</p> : null}
+      {HOSTING_ENABLED ? <p className="readout">{plan === "pro" ? "Pro" : "Free"}</p> : null}
+      {HOSTING_ENABLED && email ? <p className="readout">{email}</p> : null}
       <p>{shortcut ? `Shortcut: ${shortcut}` : shortcut === "" ? "Ctrl+Shift+X is not assigned in this Chrome." : COPY.shortcutHint}</p>
       {error ? <p className="error">{error}</p> : null}
       <button className="frame" type="button" onClick={() => void framePage()}>
@@ -126,6 +126,7 @@ function Popup() {
           </button>
         </p>
       ) : null}
+      {HOSTING_ENABLED ? (
       <p>
         {signedIn ? (
           <button type="button" onClick={() => void signOut()}>
@@ -146,6 +147,7 @@ function Popup() {
           </button>
         ) : null}
       </p>
+      ) : null}
       <label className="toggle">
         <input
           type="checkbox"

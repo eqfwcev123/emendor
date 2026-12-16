@@ -9,6 +9,8 @@ export const EXTENSION_ID = "cbaieaffkaejjefcchjhllaeeflofibb";
 // Billing stays off until Stripe can be set up. While it is off nobody can
 // upgrade, so the paid limits on local features are lifted for everyone.
 export const BILLING_ENABLED = false;
+/** Accounts and magic links. Off until the hosted database is set up; capture and copy need neither. */
+export const HOSTING_ENABLED = false;
 
 // Every signed-in user may host this many links in any rolling 30 days, and
 // each hosted capture is deleted after CAPTURE_TTL_DAYS.
