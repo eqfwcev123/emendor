@@ -13,7 +13,7 @@ async function toggleOverlay(tabId: number) {
   try {
     await browser.scripting.executeScript({
       target: { tabId },
-      files: ["content-scripts/content.js"],
+      files: ["/content-scripts/content.js"],
     });
     await browser.tabs.sendMessage(tabId, { type: "toggle-overlay" });
     return null;
@@ -52,8 +52,13 @@ export default defineBackground(() => {
     }
 
     if (message?.type === "capture-viewport") {
+      const windowId = sender.tab?.windowId;
+      if (windowId === undefined) {
+        sendResponse({ ok: false, error: "Could not capture this tab." });
+        return undefined;
+      }
       browser.tabs
-        .captureVisibleTab(sender.tab?.windowId, { format: "png" })
+        .captureVisibleTab(windowId, { format: "png" })
         .then((dataUrl) => sendResponse({ ok: true, dataUrl }))
         .catch((error: unknown) => {
           sendResponse({

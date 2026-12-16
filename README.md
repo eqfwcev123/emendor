@@ -73,6 +73,7 @@ Then open `chrome://extensions`, turn on Developer mode, choose Load unpacked, a
 
 ```powershell
 pnpm test
+pnpm typecheck
 pnpm build:web
 pnpm --filter web start
 ```

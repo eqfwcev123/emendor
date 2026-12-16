@@ -2,6 +2,10 @@ export const SLICE_MAX_EDGE = 1600;
 export const FREE_SCROLL_FRAMES = 3;
 export const PRO_SCROLL_FRAMES = 15;
 
+// Chrome derives the extension ID from the public key pinned in wxt.config.ts,
+// so every build (dev, unpacked, store) has this ID. Change it with the key.
+export const EXTENSION_ID = "cbaieaffkaejjefcchjhllaeeflofibb";
+
 export const COPY = {
   magicLinkPro: "Magic links are a Pro feature. Upgrade to host this capture.",
   signInToHost: "Sign in to host a capture.",
@@ -80,6 +84,24 @@ export function wantsMarkdown(accept: string | null, format: string | null): boo
   const types = accept.split(",").map((part) => part.split(";")[0]?.trim().toLowerCase() ?? "");
   if (types.includes("text/markdown") || types.includes("text/x-markdown")) return true;
   return types.includes("text/plain") && !types.includes("text/html");
+}
+
+// The sign-in handoff puts the session tokens in this URL's hash, so only the
+// Emendor extension's own identity redirect may receive them.
+export function isExtensionCallback(value: string, extensionId: string = EXTENSION_ID): boolean {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+  return (
+    url.protocol === "https:" &&
+    url.host === `${extensionId}.chromiumapp.org` &&
+    url.pathname === "/" &&
+    !url.username &&
+    !url.password
+  );
 }
 
 export function safeSourceUrl(value: string): string {

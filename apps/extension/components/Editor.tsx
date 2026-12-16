@@ -317,6 +317,7 @@ export function Editor({
     }
 
     function onDown(event: PointerEvent) {
+      if (!slot) return;
       start = imagePoint(event);
       rubber = document.createElement("div");
       rubber.className = "rubber redact";

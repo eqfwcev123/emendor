@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   captureDocument,
+  EXTENSION_ID,
   fittedWidth,
+  isExtensionCallback,
   planFromSubscriptionStatus,
   renderCaptureHtml,
   scrollFrameLimit,
@@ -71,4 +73,15 @@ test("renderCaptureHtml escapes text and keeps the print", () => {
   assert.match(html, /&lt;script&gt;/);
   assert.match(html, /#e6e8e1/i);
   assert.match(html, /src="https:\/\/cdn\.example\/0\.png"/);
+});
+
+test("isExtensionCallback accepts only this extension's identity redirect", () => {
+  assert.equal(isExtensionCallback(`https://${EXTENSION_ID}.chromiumapp.org/`), true);
+  assert.equal(isExtensionCallback("https://otherextensionidxxxxxxxxxxxxxx.chromiumapp.org/"), false);
+  assert.equal(isExtensionCallback(`https://${EXTENSION_ID}.chromiumapp.org.evil.example/`), false);
+  assert.equal(isExtensionCallback(`https://${EXTENSION_ID}.chromiumapp.org/path`), false);
+  assert.equal(isExtensionCallback(`http://${EXTENSION_ID}.chromiumapp.org/`), false);
+  assert.equal(isExtensionCallback(`https://user@${EXTENSION_ID}.chromiumapp.org/`), false);
+  assert.equal(isExtensionCallback("not a url"), false);
+  assert.equal(isExtensionCallback("https://abc.chromiumapp.org/", "abc"), true);
 });
