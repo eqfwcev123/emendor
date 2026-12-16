@@ -1,7 +1,7 @@
 {
   "name": "emendor",
   "private": true,
-  "packageManager": "pnpm@10.12.4",
+  "packageManager": "pnpm@12.29.0",
   "scripts": {
     "dev:web": "pnpm --filter web dev",
     "dev:extension": "pnpm --filter extension dev",
