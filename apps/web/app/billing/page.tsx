@@ -1,3 +1,4 @@
+import { BILLING_ENABLED } from "@emendor/shared";
 import { redirect } from "next/navigation";
 import { Header } from "@/components/header";
 import { getPageContext } from "@/lib/auth";
@@ -11,6 +12,17 @@ export default async function BillingPage({
   searchParams: Promise<{ status?: string }>;
 }) {
   const params = await searchParams;
+  if (!BILLING_ENABLED) {
+    return (
+      <>
+        <Header />
+        <main className="page">
+          <h1>Billing</h1>
+          <p>Emendor is free while billing is not open yet. Every account can host links and read captures with its own Gemini key.</p>
+        </main>
+      </>
+    );
+  }
   const context = await getPageContext();
   if (!context.configured) {
     return (

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  captureCutoff,
   captureDocument,
+  captureExpiresAt,
+  daysLeft,
+  isCaptureExpired,
+  magicLinkLimitMessage,
   EXTENSION_ID,
   fittedWidth,
   isExtensionCallback,
@@ -27,12 +32,27 @@ test("fittedWidth caps width and keeps the aspect ratio", () => {
   assert.deepEqual(fittedWidth(800, 4000), { width: 800, height: 4000 });
 });
 
-test("scroll limits and watermark follow the plan", () => {
-  assert.equal(scrollFrameLimit("free"), 3);
-  assert.equal(scrollFrameLimit("pro"), 15);
-  assert.equal(shouldWatermark("free", "scroll"), true);
-  assert.equal(shouldWatermark("free", "region"), false);
-  assert.equal(shouldWatermark("pro", "scroll"), false);
+test("scroll limits and watermark follow the plan when billing is on", () => {
+  assert.equal(scrollFrameLimit("free", true), 3);
+  assert.equal(scrollFrameLimit("pro", true), 15);
+  assert.equal(shouldWatermark("free", "scroll", true), true);
+  assert.equal(shouldWatermark("free", "region", true), false);
+  assert.equal(shouldWatermark("pro", "scroll", true), false);
+});
+
+test("with billing off everyone gets the full scroll and no watermark", () => {
+  assert.equal(scrollFrameLimit("free", false), 15);
+  assert.equal(shouldWatermark("free", "scroll", false), false);
+});
+
+test("hosted captures expire after 30 days", () => {
+  const created = "2026-12-01T00:00:00.000Z";
+  assert.equal(captureExpiresAt(created).toISOString(), "2026-12-31T00:00:00.000Z");
+  assert.equal(isCaptureExpired(created, Date.parse("2026-12-30T23:59:59Z")), false);
+  assert.equal(isCaptureExpired(created, Date.parse("2026-12-31T00:00:00Z")), true);
+  assert.equal(daysLeft(created, Date.parse("2026-12-30T12:00:00Z")), 1);
+  assert.equal(captureCutoff(Date.parse("2026-12-31T00:00:00Z")).toISOString(), created);
+  assert.match(magicLinkLimitMessage(created), /2026-12-31/);
 });
 
 test("subscription status maps to a plan", () => {

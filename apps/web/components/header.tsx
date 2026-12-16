@@ -1,4 +1,4 @@
-import type { Plan } from "@emendor/shared";
+import { BILLING_ENABLED, type Plan } from "@emendor/shared";
 
 export function Header({
   plan,
@@ -13,9 +13,9 @@ export function Header({
         Emendor
       </a>
       <nav className="nav">
-        {plan ? <span className="readout">{plan === "pro" ? "Pro" : "Free"}</span> : null}
+        {BILLING_ENABLED && plan ? <span className="readout">{plan === "pro" ? "Pro" : "Free"}</span> : null}
         <a href="/library">Library</a>
-        <a href="/billing">Billing</a>
+        {BILLING_ENABLED ? <a href="/billing">Billing</a> : null}
         {signedIn ? null : <a href="/login">Sign in</a>}
       </nav>
     </header>

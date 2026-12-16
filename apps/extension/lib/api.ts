@@ -36,6 +36,7 @@ function dataUrlToBlob(dataUrl: string) {
 export async function createMagicLink(input: {
   sourceUrl: string;
   domMarkdown: string;
+  ocrMarkdown?: string;
   slices: { dataUrl: string; width: number; height: number }[];
 }) {
   const token = await getAccessToken();
@@ -43,6 +44,7 @@ export async function createMagicLink(input: {
   const body: CreateCaptureRequest = {
     sourceUrl: input.sourceUrl,
     domMarkdown: input.domMarkdown,
+    ocrMarkdown: input.ocrMarkdown,
     slices: input.slices.map(({ width, height }) => ({ width, height })),
   };
   const response = await fetch(`${appUrl()}/api/captures`, {
@@ -79,5 +81,5 @@ export async function createMagicLink(input: {
     const failed = (await finalize.json().catch(() => null)) as { error?: string } | null;
     throw new Error(failed?.error || "Could not finish hosting this capture.");
   }
-  return { id: payload.id, url: `${appUrl()}/c/${payload.id}` };
+  return { id: payload.id, url: `${appUrl()}/c/${payload.id}`, expiresAt: payload.expiresAt };
 }

@@ -1,7 +1,8 @@
-import { COPY, type Plan } from "@emendor/shared";
+import { BILLING_ENABLED, COPY, type Plan } from "@emendor/shared";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { browser } from "wxt/browser";
+import { getGeminiKey, setGeminiKey } from "../../lib/gemini";
 import { appUrl } from "../../lib/session";
 import "./style.css";
 
@@ -11,6 +12,9 @@ function Popup() {
   const [signedIn, setSignedIn] = useState(false);
   const [error, setError] = useState("");
   const [shortcut, setShortcut] = useState<string | null>(null);
+  const [hasKey, setHasKey] = useState(false);
+  const [keyDraft, setKeyDraft] = useState("");
+  const [keyNote, setKeyNote] = useState("");
 
   async function refresh() {
     try {
@@ -27,6 +31,9 @@ function Popup() {
   }
 
   useEffect(() => {
+    void getGeminiKey()
+      .then((key) => setHasKey(Boolean(key)))
+      .catch(() => setHasKey(false));
     void refresh();
     // The shortcut line is a nicety. A missing or failing commands API must not
     // throw out of the effect, because that unmounts the popup and renders blank.
@@ -78,6 +85,25 @@ function Popup() {
     await browser.tabs.create({ url: `${appUrl()}/billing` });
   }
 
+  async function openLibrary() {
+    await browser.tabs.create({ url: `${appUrl()}/library` });
+  }
+
+  async function saveKey(event: React.FormEvent) {
+    event.preventDefault();
+    if (!keyDraft.trim()) return;
+    await setGeminiKey(keyDraft);
+    setKeyDraft("");
+    setHasKey(true);
+    setKeyNote("Saved in this browser. Only Google sees it.");
+  }
+
+  async function removeKey() {
+    await setGeminiKey("");
+    setHasKey(false);
+    setKeyNote("Removed.");
+  }
+
   return (
     <main>
       <h1>Emendor</h1>
@@ -105,10 +131,48 @@ function Popup() {
             Sign in
           </button>
         )}
-        <button type="button" onClick={() => void openBilling()}>
-          Upgrade
-        </button>
+        {BILLING_ENABLED ? (
+          <button type="button" onClick={() => void openBilling()}>
+            Upgrade
+          </button>
+        ) : signedIn ? (
+          <button type="button" onClick={() => void openLibrary()}>
+            Library
+          </button>
+        ) : null}
       </p>
+      <section className="gemini">
+        <h2>Read text with Gemini</h2>
+        {hasKey ? (
+          <p>
+            <span className="readout">Key saved</span>
+            <button type="button" className="quiet" onClick={() => void removeKey()}>
+              Remove
+            </button>
+          </p>
+        ) : (
+          <form onSubmit={(event) => void saveKey(event)}>
+            <input
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Paste your Gemini API key"
+              aria-label="Gemini API key"
+              value={keyDraft}
+              onChange={(event) => setKeyDraft(event.target.value)}
+            />
+            <button type="submit">Save</button>
+          </form>
+        )}
+        <p className="hint">
+          Your key stays in this browser and is sent only to Google. Get one free at{" "}
+          <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+            aistudio.google.com/apikey
+          </a>
+          .
+        </p>
+        {keyNote ? <p className="hint">{keyNote}</p> : null}
+      </section>
     </main>
   );
 }

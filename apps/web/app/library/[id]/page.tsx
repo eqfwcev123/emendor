@@ -1,4 +1,4 @@
-import { captureDocument } from "@emendor/shared";
+import { captureCutoff, captureDocument, daysLeft } from "@emendor/shared";
 import { notFound, redirect } from "next/navigation";
 import { Brackets } from "@/components/brackets";
 import { Header } from "@/components/header";
@@ -22,18 +22,18 @@ export default async function CapturePage({ params }: { params: Promise<{ id: st
     );
   }
   if (!context.user) redirect("/login?next=/library");
-  if (context.plan !== "pro") redirect("/billing");
 
   const { id } = await params;
   const { data, error } = await context.supabase
     .from("captures")
-    .select("id, source_url, dom_markdown, ocr_markdown, created_at, ready, capture_assets(r2_key, width, height, sort_order)")
+    .select("id, source_url, dom_markdown, ocr_markdown, created_at, ready, capture_assets(storage_key, width, height, sort_order)")
     .eq("id", id)
+    .gte("created_at", captureCutoff().toISOString())
     .maybeSingle();
   if (error) {
     return (
       <>
-        <Header plan="pro" signedIn />
+        <Header plan={context.plan} signedIn />
         <main className="page">
           <p className="error">{error.message}</p>
         </main>
@@ -53,19 +53,20 @@ export default async function CapturePage({ params }: { params: Promise<{ id: st
 
   return (
     <>
-      <Header plan="pro" signedIn />
+      <Header plan={context.plan} signedIn />
       <main className="page">
         <p className="readout">
           {hostOf(capture.source_url)} · {assets.length} {assets.length === 1 ? "slice" : "slices"} ·{" "}
-          {capture.ocr_markdown ? "Cloud OCR" : "From the page"}
+          {capture.ocr_markdown ? "Read with Gemini" : "From the page"} · deleted in {daysLeft(capture.created_at)}{" "}
+          {daysLeft(capture.created_at) === 1 ? "day" : "days"}
         </p>
         <div className="detail">
           <Brackets active={false}>
             {assets.map((asset) =>
               asset.url ? (
-                <img key={asset.r2_key} src={asset.url} alt="" width={asset.width} height={asset.height} />
+                <img key={asset.storage_key} src={asset.url} alt="" width={asset.width} height={asset.height} />
               ) : (
-                <p key={asset.r2_key}>Add R2_PUBLIC_BASE_URL to show this slice.</p>
+                <p key={asset.storage_key}>Add NEXT_PUBLIC_SUPABASE_URL to show this slice.</p>
               ),
             )}
           </Brackets>

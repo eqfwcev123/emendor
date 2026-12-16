@@ -59,3 +59,51 @@ a.button {
   outline: 2px solid #e8a04a;
   outline-offset: 2px;
 }
+
+.gemini {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #3a3733;
+}
+
+.gemini h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.gemini form {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.gemini input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #4a4640;
+  border-radius: 2px;
+  background: #1a1917;
+  color: #f3f0ea;
+  font: 12px "JetBrains Mono", ui-monospace, monospace;
+  padding: 7px 8px;
+}
+
+.gemini form button {
+  margin-right: 0;
+}
+
+.gemini button.quiet {
+  margin-left: 8px;
+  background: transparent;
+  color: #e8a04a;
+  padding: 0;
+}
+
+.hint {
+  color: #b9b3a8;
+  font-size: 12px;
+}
+
+.hint a {
+  color: #e8a04a;
+}

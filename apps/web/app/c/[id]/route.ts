@@ -1,5 +1,5 @@
-import { captureDocument, renderCaptureHtml, wantsMarkdown } from "@emendor/shared";
-import { publicObjectUrl } from "@/lib/r2";
+import { captureCutoff, captureDocument, renderCaptureHtml, wantsMarkdown } from "@emendor/shared";
+import { publicObjectUrl } from "@/lib/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -13,16 +13,17 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
   const { id } = await context.params;
   const { data, error } = await admin
     .from("captures")
-    .select("id, source_url, dom_markdown, ocr_markdown, ready, capture_assets(r2_key, width, height, sort_order)")
+    .select("id, source_url, dom_markdown, ocr_markdown, ready, capture_assets(storage_key, width, height, sort_order)")
     .eq("id", id)
     .eq("ready", true)
+    .gt("created_at", captureCutoff().toISOString())
     .maybeSingle();
   if (error) return new Response(error.message, { status: 500 });
-  if (!data) return new Response("That capture was not found.", { status: 404 });
+  if (!data) return new Response("That capture was not found. Links expire after 30 days.", { status: 404 });
 
   const assets = [...(data.capture_assets ?? [])].sort((a, b) => a.sort_order - b.sort_order);
   const images = assets.flatMap((asset) => {
-    const url = publicObjectUrl(asset.r2_key);
+    const url = publicObjectUrl(asset.storage_key);
     if (!url) return [];
     return [{ url, width: asset.width, height: asset.height }];
   });

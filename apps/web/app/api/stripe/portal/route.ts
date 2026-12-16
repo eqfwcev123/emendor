@@ -1,3 +1,4 @@
+import { BILLING_ENABLED } from "@emendor/shared";
 import { requireMe } from "@/lib/auth";
 import { appUrl } from "@/lib/app-url";
 import { getStripe } from "@/lib/stripe";
@@ -6,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  if (!BILLING_ENABLED) return Response.json({ error: "Billing is not open yet." }, { status: 404 });
   const stripe = getStripe();
   if (!stripe) return Response.json({ error: "Add the Stripe secret key." }, { status: 503 });
   const me = await requireMe(request);

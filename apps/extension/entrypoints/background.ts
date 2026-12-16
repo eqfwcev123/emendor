@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import { createMagicLink, fetchPlan } from "../lib/api";
+import { getGeminiKey, ocrSlices } from "../lib/gemini";
 import { signIn, signOut } from "../lib/session";
 
 async function toggleOverlay(tabId: number) {
@@ -99,6 +100,25 @@ export default defineBackground(() => {
         .then(() => sendResponse({ ok: true, plan: "free", signedIn: false, email: null }))
         .catch((error: unknown) => {
           sendResponse({ ok: false, error: error instanceof Error ? error.message : "Sign-out failed." });
+        });
+      return true;
+    }
+
+    if (message?.type === "gemini-key-status") {
+      getGeminiKey()
+        .then((key) => sendResponse({ ok: true, hasKey: Boolean(key) }))
+        .catch(() => sendResponse({ ok: true, hasKey: false }));
+      return true;
+    }
+
+    if (message?.type === "ocr") {
+      const slices = Array.isArray(message.slices)
+        ? message.slices.filter((value: unknown): value is string => typeof value === "string")
+        : [];
+      ocrSlices(slices)
+        .then((markdown) => sendResponse({ ok: true, markdown }))
+        .catch((error: unknown) => {
+          sendResponse({ ok: false, error: error instanceof Error ? error.message : "Could not read this capture." });
         });
       return true;
     }

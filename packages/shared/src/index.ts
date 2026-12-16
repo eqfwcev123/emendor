@@ -6,6 +6,28 @@ export const PRO_SCROLL_FRAMES = 15;
 // so every build (dev, unpacked, store) has this ID. Change it with the key.
 export const EXTENSION_ID = "cbaieaffkaejjefcchjhllaeeflofibb";
 
+// Billing stays off until Stripe can be set up. While it is off nobody can
+// upgrade, so the paid limits on local features are lifted for everyone.
+export const BILLING_ENABLED = false;
+
+// Every signed-in user may host this many links in any rolling 30 days, and
+// each hosted capture is deleted after CAPTURE_TTL_DAYS.
+export const MAGIC_LINK_LIMIT = 20;
+export const CAPTURE_TTL_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Supabase Storage bucket that holds hosted image slices (public read).
+export const CAPTURE_BUCKET = "captures";
+
+// OCR runs in the extension with the user's own Gemini key.
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const OCR_PROMPT = `These images are vertical slices of one framed screen capture, in order from top to bottom.
+Write Markdown that preserves the headings, tables, labels, and numbers you can see.
+If a chart is visible, include a table of the values you can read.
+Do not invent rows, prices, or labels.
+Black boxes are redactions: do not guess what is under them.
+Skip surrounding browser chrome that is not part of the framed content.`;
+
 export const COPY = {
   magicLinkPro: "Magic links are a Pro feature. Upgrade to host this capture.",
   signInToHost: "Sign in to host a capture.",
@@ -31,20 +53,51 @@ export type SliceMeta = {
 export type CreateCaptureRequest = {
   sourceUrl: string;
   domMarkdown: string;
+  ocrMarkdown?: string;
   slices: SliceMeta[];
 };
 
 export type CreateCaptureResponse = {
   id: string;
+  expiresAt: string;
   uploads: { index: number; url: string; key: string }[];
 };
 
-export function scrollFrameLimit(plan: Plan): number {
+export function scrollFrameLimit(plan: Plan, billing = BILLING_ENABLED): number {
+  if (!billing) return PRO_SCROLL_FRAMES;
   return plan === "pro" ? PRO_SCROLL_FRAMES : FREE_SCROLL_FRAMES;
 }
 
-export function shouldWatermark(plan: Plan, kind: "region" | "scroll"): boolean {
+export function shouldWatermark(
+  plan: Plan,
+  kind: "region" | "scroll",
+  billing = BILLING_ENABLED,
+): boolean {
+  if (!billing) return false;
   return plan !== "pro" && kind === "scroll";
+}
+
+export function captureCutoff(now = Date.now()): Date {
+  return new Date(now - CAPTURE_TTL_DAYS * DAY_MS);
+}
+
+export function captureExpiresAt(createdAt: string | Date): Date {
+  return new Date(new Date(createdAt).getTime() + CAPTURE_TTL_DAYS * DAY_MS);
+}
+
+export function isCaptureExpired(createdAt: string | Date, now = Date.now()): boolean {
+  return captureExpiresAt(createdAt).getTime() <= now;
+}
+
+export function daysLeft(createdAt: string | Date, now = Date.now()): number {
+  return Math.max(0, Math.ceil((captureExpiresAt(createdAt).getTime() - now) / DAY_MS));
+}
+
+export function magicLinkLimitMessage(oldestCreatedAt: string | Date | null): string {
+  const base = `You have hosted ${MAGIC_LINK_LIMIT} links in the last ${CAPTURE_TTL_DAYS} days.`;
+  if (!oldestCreatedAt) return base;
+  const opens = captureExpiresAt(oldestCreatedAt).toISOString().slice(0, 10);
+  return `${base} A slot opens on ${opens}, or delete a link in your library.`;
 }
 
 export function planFromSubscriptionStatus(status: string): Plan {

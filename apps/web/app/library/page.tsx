@@ -1,4 +1,4 @@
-import { COPY } from "@emendor/shared";
+import { CAPTURE_TTL_DAYS, COPY, MAGIC_LINK_LIMIT, captureCutoff, daysLeft } from "@emendor/shared";
 import { redirect } from "next/navigation";
 import { Brackets } from "@/components/brackets";
 import { Header } from "@/components/header";
@@ -22,34 +22,25 @@ export default async function LibraryPage() {
   }
   if (!context.user) redirect("/login?next=/library");
 
-  if (context.plan !== "pro") {
-    return (
-      <>
-        <Header plan={context.plan} signedIn />
-        <main className="page">
-          <h1>Library</h1>
-          <p>{COPY.cloudHistoryPro}</p>
-          <a className="button" href="/billing">
-            Upgrade to Pro
-          </a>
-        </main>
-      </>
-    );
-  }
-
   const { data, error } = await context.supabase
     .from("captures")
-    .select("id, source_url, dom_markdown, ocr_markdown, created_at, ready, capture_assets(r2_key, width, height, sort_order)")
-    .eq("ready", true)
+    .select("id, source_url, dom_markdown, ocr_markdown, created_at, ready, capture_assets(storage_key, width, height, sort_order)")
+    .gte("created_at", captureCutoff().toISOString())
     .order("created_at", { ascending: false });
 
-  const captures = (data ?? []) as CaptureRow[];
+  const recent = (data ?? []) as CaptureRow[];
+  // Unfinished uploads still count toward the limit, so the count uses them all.
+  const captures = recent.filter((capture) => capture.ready);
 
   return (
     <>
       <Header plan={context.plan} signedIn />
       <main className="page">
         <h1>Library</h1>
+        <p className="readout">
+          {recent.length} of {MAGIC_LINK_LIMIT} links used in the last {CAPTURE_TTL_DAYS} days · links are deleted after{" "}
+          {CAPTURE_TTL_DAYS} days
+        </p>
         {error ? <p className="error">{error.message}</p> : null}
         {captures.length === 0 ? <p>{COPY.emptyLibrary}</p> : null}
         <div className="library-grid">
@@ -63,7 +54,7 @@ export default async function LibraryPage() {
                 </Brackets>
                 <div className="readout">{hostOf(capture.source_url)}</div>
                 <div className="readout">
-                  {assets.length} {assets.length === 1 ? "slice" : "slices"}
+                  {assets.length} {assets.length === 1 ? "slice" : "slices"} · {daysLeft(capture.created_at)}d left
                 </div>
               </a>
             );

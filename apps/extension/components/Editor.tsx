@@ -1,4 +1,4 @@
-import { FREE_SCROLL_FRAMES, PRO_SCROLL_FRAMES, sliceOffsets, type Plan } from "@emendor/shared";
+import { BILLING_ENABLED, FREE_SCROLL_FRAMES, PRO_SCROLL_FRAMES, sliceOffsets, type Plan } from "@emendor/shared";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import { copyImage, copyPayload, payloadMarkdown } from "../lib/clipboard";
@@ -258,6 +258,14 @@ export function Editor({
   const [payload, setPayload] = useState("");
   const [copiedSlice, setCopiedSlice] = useState(-1);
   const [showText, setShowText] = useState(false);
+  // Text Gemini read from the current image. It is dropped whenever the image
+  // changes, because it would describe pixels that are no longer there.
+  const [ocrText, setOcrText] = useState<string | null>(null);
+  // Redaction only blacks out pixels. The text taken from the page still holds
+  // what was under the box, so once anything is redacted that text is dropped.
+  const [redacted, setRedacted] = useState(false);
+  const [hasGeminiKey, setHasGeminiKey] = useState(false);
+  const text = ocrText ?? (redacted ? "" : markdown);
   const sliceCount = sliceOffsets(canvas.height).length;
 
   function present(entry: HTMLCanvasElement, record = true) {
@@ -277,6 +285,17 @@ export function Editor({
     setCropBox(null);
     onCanvasRef.current(entry);
   }
+
+  useEffect(() => {
+    void browser.runtime
+      .sendMessage({ type: "gemini-key-status" })
+      .then((response) => setHasGeminiKey(Boolean(response?.hasKey)))
+      .catch(() => setHasGeminiKey(false));
+  }, []);
+
+  useEffect(() => {
+    setOcrText(null);
+  }, [canvas]);
 
   useEffect(() => {
     if (historyLock.current) {
@@ -357,6 +376,7 @@ export function Editor({
       if (!context) return;
       context.fillStyle = "#141311";
       context.fillRect(rect.x, rect.y, rect.width, rect.height);
+      setRedacted(true);
       historyLock.current = true;
       historyRef.current = historyRef.current.slice(0, indexRef.current + 1);
       historyRef.current.push(next);
@@ -383,12 +403,12 @@ export function Editor({
     setError("");
     setLink("");
     const images = sliceCanvas(canvas);
-    const text = payloadMarkdown(markdown, images.length, location.href);
+    const payloadText = payloadMarkdown(text, images.length, location.href);
     try {
-      const result = await copyPayload(text, images[0] ?? null);
+      const result = await copyPayload(payloadText, images[0] ?? null);
       setStatus(result);
       setSlices(images);
-      setPayload(text);
+      setPayload(payloadText);
       setCopiedSlice(0);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not copy.");
@@ -422,7 +442,8 @@ export function Editor({
     const response = await browser.runtime.sendMessage({
       type: "create-magic-link",
       sourceUrl: location.href,
-      domMarkdown: markdown,
+      domMarkdown: redacted ? "" : markdown,
+      ocrMarkdown: ocrText ?? undefined,
       slices: images,
     });
     setBusy(false);
@@ -431,11 +452,41 @@ export function Editor({
       return;
     }
     setLink(response.url);
+    setStatus("");
     try {
       await navigator.clipboard.writeText(response.url);
     } catch {
       // The link stays on the status line, so it can still be read off the screen.
     }
+  }
+
+  async function readText() {
+    setError("");
+    setStatus("");
+    setLink("");
+    if (!hasGeminiKey) {
+      const check = await browser.runtime.sendMessage({ type: "gemini-key-status" }).catch(() => null);
+      if (!check?.hasKey) {
+        setError("Add your Gemini API key in the Emendor toolbar popup, then press Read text again.");
+        return;
+      }
+      setHasGeminiKey(true);
+    }
+    setBusy(true);
+    setStatus("Gemini is reading the image.");
+    const response = await browser.runtime
+      .sendMessage({ type: "ocr", slices: sliceCanvas(canvas).map((slice) => slice.toDataURL("image/png")) })
+      .catch((cause: unknown) => ({ ok: false, error: cause instanceof Error ? cause.message : "" }));
+    setBusy(false);
+    setStatus("");
+    if (!response?.ok || typeof response.markdown !== "string") {
+      setError(response?.error || "Could not read this capture.");
+      return;
+    }
+    setOcrText(response.markdown);
+    setPayload("");
+    setSlices(null);
+    setStatus("Read with Gemini. Copy and Magic link now use this text.");
   }
 
   async function signIn() {
@@ -448,7 +499,7 @@ export function Editor({
     }
     const nextPlan: Plan = response.plan === "pro" ? "pro" : "free";
     onSignedIn(nextPlan);
-    setStatus(nextPlan === "pro" ? "Signed in on Pro. Magic links are open." : "Signed in on Free.");
+    setStatus("Signed in. Magic link hosts this capture for 30 days.");
   }
 
   const historySize = historyRef.current.length;
@@ -548,7 +599,10 @@ export function Editor({
         : { tone: "", text: "Drag a handle to trim." };
     }
     if (tool === "redact") return { tone: "", text: "Drag over anything that should not leave your screen." };
-    if (kind === "scroll" && plan !== "pro") {
+    if (redacted && !ocrText) {
+      return { tone: "", text: "Redacted: page text is left out. Read text rebuilds it from the image." };
+    }
+    if (BILLING_ENABLED && kind === "scroll" && plan !== "pro") {
       return {
         tone: "",
         text: `Free stops at ${FREE_SCROLL_FRAMES} screens and adds a watermark · Pro goes to ${PRO_SCROLL_FRAMES}`,
@@ -569,7 +623,9 @@ export function Editor({
             {canvas.width} × {canvas.height} · {sliceCount} {sliceCount === 1 ? "slice" : "slices"}
           </span>
           <span className="spacer" />
-          {signedIn ? <span className={plan === "pro" ? "chip pro" : "chip"}>{plan === "pro" ? "Pro" : "Free"}</span> : null}
+          {BILLING_ENABLED && signedIn ? (
+            <span className={plan === "pro" ? "chip pro" : "chip"}>{plan === "pro" ? "Pro" : "Free"}</span>
+          ) : null}
           <button type="button" className="icon-btn" aria-label="Close the editor" title="Close (Esc)" onClick={onClose}>
             <CloseIcon />
           </button>
@@ -666,10 +722,19 @@ export function Editor({
                   type="button"
                   className="btn ghost"
                   disabled={busy}
+                  aria-pressed={ocrText !== null}
+                  title="Read the image with your own Gemini key"
+                  onClick={() => void readText()}
+                >
+                  {ocrText !== null ? "Text read" : "Read text"}
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  disabled={busy}
                   onClick={signedIn ? () => void host() : () => void signIn()}
                 >
                   {signedIn ? "Magic link" : "Sign in to host"}
-                  {signedIn && plan !== "pro" ? <span className="badge">PRO</span> : null}
                 </button>
                 <button type="button" className="btn primary" disabled={busy} onClick={() => void copy()}>
                   Copy for your LLM

@@ -1,7 +1,7 @@
-import { publicObjectUrl } from "./r2";
+import { publicObjectUrl } from "./storage";
 
 export type AssetRow = {
-  r2_key: string;
+  storage_key: string;
   width: number;
   height: number;
   sort_order: number;
@@ -31,6 +31,6 @@ export function assetsOf(row: { capture_assets: AssetRow[] | null }) {
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((asset) => ({
       ...asset,
-      url: publicObjectUrl(asset.r2_key),
+      url: publicObjectUrl(asset.storage_key),
     }));
 }
