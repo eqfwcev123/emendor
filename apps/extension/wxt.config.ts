@@ -12,8 +12,15 @@ const SHIPPED = ["background", "content", "popup"];
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   filterEntrypoints: process.env.EMENDOR_HARNESS === "1" ? undefined : SHIPPED,
+  // A fixed port of its own, so another project's server on 3000 can't take
+  // the dev server's live-reload connection.
+  dev: {
+    server: { port: 3130 },
+  },
   webExt: {
-    startUrls: ["http://localhost:3001"],
+    // A real page to try a capture on. The web app on :3001 is only needed for
+    // sign-in and magic links, which are off (HOSTING_ENABLED).
+    startUrls: ["https://en.wikipedia.org/wiki/Screenshot"],
   },
   vite: () => ({
     plugins: [tailwindcss()],
