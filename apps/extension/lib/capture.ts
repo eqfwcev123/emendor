@@ -140,18 +140,45 @@ export function sliceCanvas(source: HTMLCanvasElement) {
 }
 
 export function suppressFixed(host: HTMLElement, keep?: HTMLElement) {
-  const changed: { el: HTMLElement; visibility: string }[] = [];
-  for (const el of document.body.querySelectorAll<HTMLElement>("*")) {
-    if (el === host || host.contains(el)) continue;
-    if (keep && (el === keep || el.contains(keep))) continue;
-    const position = getComputedStyle(el).position;
-    if (position !== "fixed" && position !== "sticky") continue;
-    changed.push({ el, visibility: el.style.visibility });
-    el.style.visibility = "hidden";
-  }
-  return () => {
-    for (const item of changed) item.el.style.visibility = item.visibility;
+  // visibility:hidden alone is not enough: a child that sets visibility:visible
+  // stays on screen. opacity:0 hides the whole subtree, and both are set with
+  // !important so page styles and animations can't bring the element back.
+  const changed = new Map<HTMLElement, { prop: string; value: string; priority: string }[]>();
+  const hide = (el: HTMLElement) => {
+    if (changed.has(el)) return;
+    const props = ["visibility", "opacity", "animation", "transition"];
+    changed.set(
+      el,
+      props.map((prop) => ({ prop, value: el.style.getPropertyValue(prop), priority: el.style.getPropertyPriority(prop) })),
+    );
+    el.style.setProperty("visibility", "hidden", "important");
+    el.style.setProperty("opacity", "0", "important");
+    el.style.setProperty("animation", "none", "important");
+    el.style.setProperty("transition", "none", "important");
   };
+  const scan = () => {
+    for (const el of document.body.querySelectorAll<HTMLElement>("*")) {
+      if (el === host || host.contains(el)) continue;
+      if (keep && (el === keep || el.contains(keep))) continue;
+      const position = getComputedStyle(el).position;
+      if (position === "fixed" || position === "sticky") hide(el);
+    }
+  };
+  scan();
+  return Object.assign(
+    () => {
+      for (const [el, saved] of changed) {
+        for (const item of saved) {
+          if (item.value) el.style.setProperty(item.prop, item.value, item.priority);
+          else el.style.removeProperty(item.prop);
+        }
+      }
+      changed.clear();
+    },
+    // Scan again just before the shot: some sites make a header fixed from a
+    // scroll listener, after the scroll that brought this screen in.
+    { rescan: scan },
+  );
 }
 
 export function hostOf(node: HTMLElement) {

@@ -96,3 +96,33 @@ test("cancelling a scroll capture restores the page", async ({ context }) => {
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   expect(await page.locator("body > header").evaluate((el) => getComputedStyle(el).visibility)).toBe("visible");
 });
+
+test("scroll capture hides a header that turns fixed on scroll and fixed parts that force themselves visible", async ({ context }) => {
+  const page = await context.newPage();
+  await openFixture(page, "/long-reveal.html");
+  await openOverlay(page);
+  await page.keyboard.press("s");
+  const toolbar = page.locator("emendor-ui .toolbar.recording");
+  await expect(toolbar).toContainText("Screen 1 of 15");
+  for (let screen = 2; screen <= 3; screen += 1) {
+    await toolbar.getByRole("button", { name: /Add next screen/ }).click();
+    await expect(toolbar).toContainText(`Screen ${screen} of 15`);
+  }
+  await toolbar.getByRole("button", { name: /Stitch 3 screens/ }).click();
+  await expect(editor(page).locator("button.copy")).toBeVisible();
+  const size = await canvasInfo(page);
+
+  // The nav was fixed by the time screens 2 and 3 were taken; neither may carry it.
+  for (const y of [805, 1205]) {
+    const pixel = await canvasPixel(page, 0.5, y / size.height);
+    expect(Math.min(...pixel), `nav at y=${y}`).toBeGreaterThan(150);
+  }
+  // The chat button sits at the bottom of every screen; its visible child must be hidden too.
+  for (const y of [760, 1160, 1980]) {
+    const pixel = await canvasPixel(page, 0.97, y / size.height);
+    expect(Math.min(...pixel), `chat button at y=${y}`).toBeGreaterThan(150);
+  }
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#chat span")).toBeVisible();
+});

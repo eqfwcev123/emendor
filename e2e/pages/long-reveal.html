@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Fixture: header that turns fixed on scroll</title>
+  <style>
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
+    /* Like many marketing sites: the nav sits at the top, and a script makes it
+       fixed (fading in) once the page scrolls. */
+    #nav { position: absolute; top: 0; left: 0; right: 0; height: 40px; background: #333; color: #fff; z-index: 5; }
+    #nav.stuck { position: fixed; animation: drop 0.4s ease-out; }
+    @keyframes drop { from { opacity: 0; transform: translateY(-40px); } to { opacity: 1; transform: none; } }
+    /* A fixed chat button whose inner part sets visibility itself. */
+    #chat { position: fixed; right: 0; bottom: 0; width: 240px; height: 60px; z-index: 6; }
+    #chat span { display: block; height: 100%; background: #222; visibility: visible; }
+    section { height: 500px; padding: 60px 24px 0; box-sizing: border-box; border-bottom: 4px solid #888; }
+    section:nth-child(odd) { background: #f4efe4; }
+    section:nth-child(even) { background: #e4ecf4; }
+  </style>
+</head>
+<body>
+  <div id="nav">Site nav</div>
+  <div id="chat"><span>Chat</span></div>
+  <main>
+    <section><h2>Part 1</h2><p>First screen.</p></section>
+    <section><h2>Part 2</h2><p>Second screen.</p></section>
+    <section><h2>Part 3</h2><p>Third screen.</p></section>
+    <section><h2>Part 4</h2><p>Fourth screen.</p></section>
+  </main>
+  <script>
+    // Toggled from a scroll listener, so it changes after the scroll happens.
+    addEventListener("scroll", () => {
+      setTimeout(() => document.getElementById("nav").classList.toggle("stuck", scrollY > 100), 30);
+    });
+  </script>
+</body>
+</html>

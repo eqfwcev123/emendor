@@ -221,8 +221,10 @@ export function App({ onClose }: { onClose: () => void }) {
     });
     const restoreFixed = host
       ? suppressFixed(host, scroller.kind === "element" ? scroller.element : undefined)
-      : () => {};
+      : Object.assign(() => {}, { rescan: () => {} });
     try {
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      restoreFixed.rescan();
       // After fixed headers are hidden, so text under them is not counted.
       const found = autoRedact ? findSensitiveBoxes(box, host) : null;
       const image = await loadImage(await captureShot());
